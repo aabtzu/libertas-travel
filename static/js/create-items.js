@@ -151,6 +151,7 @@ function handleAddItem(e) {
     const item = {
         title: titleVal,
         category: document.getElementById('item-category').value,
+        start_date: document.getElementById('item-start-date').value || null,
         time: document.getElementById('item-time').value || null,
         end_time: document.getElementById('item-end-time').value || null,
         end_date: document.getElementById('item-end-date').value || null,
@@ -211,6 +212,7 @@ function editItem(dayIndex, itemIndex) {
     // Populate form values AFTER cloning (cloneNode doesn't preserve programmatic select values)
     document.getElementById('item-title').value = item.title || '';
     document.getElementById('item-category').value = normalizeCategory(item.category);
+    document.getElementById('item-start-date').value = item.start_date || '';
     document.getElementById('item-time').value = item.time || '';
     document.getElementById('item-end-time').value = item.end_time || '';
     document.getElementById('item-end-date').value = item.end_date || '';
@@ -228,6 +230,7 @@ function editItem(dayIndex, itemIndex) {
         currentTrip.days[dayIndex].items[itemIndex] = {
             title: document.getElementById('item-title').value.trim(),
             category: document.getElementById('item-category').value,
+            start_date: document.getElementById('item-start-date').value || null,
             time: document.getElementById('item-time').value || null,
             end_time: document.getElementById('item-end-time').value || null,
             end_date: document.getElementById('item-end-date').value || null,
@@ -300,6 +303,7 @@ function editIdea(ideaIndex) {
     // Populate form values AFTER cloning (cloneNode doesn't preserve programmatic select values)
     document.getElementById('item-title').value = item.title || '';
     document.getElementById('item-category').value = normalizeCategory(item.category);
+    document.getElementById('item-start-date').value = item.start_date || '';
     document.getElementById('item-time').value = item.time || '';
     document.getElementById('item-end-time').value = item.end_time || '';
     document.getElementById('item-end-date').value = item.end_date || '';
@@ -317,6 +321,7 @@ function editIdea(ideaIndex) {
         currentTrip.ideas[ideaIndex] = {
             title: document.getElementById('item-title').value.trim(),
             category: document.getElementById('item-category').value,
+            start_date: document.getElementById('item-start-date').value || null,
             time: document.getElementById('item-time').value || null,
             end_time: document.getElementById('item-end-time').value || null,
             end_date: document.getElementById('item-end-date').value || null,
@@ -352,6 +357,91 @@ function deleteIdea(index) {
     currentTrip.ideas.splice(index, 1);
     renderIdeas();
     triggerAutoSave();
+}
+
+/**
+ * Move an idea to a specific day (called from the "Add to Day" picker)
+ */
+function moveIdeaToDay(ideaIndex, dayIndex) {
+    const idea = currentTrip.ideas[ideaIndex];
+    if (!idea) return;
+
+    if (!currentTrip.days[dayIndex].items) {
+        currentTrip.days[dayIndex].items = [];
+    }
+    currentTrip.days[dayIndex].items.push({
+        title: idea.title,
+        category: idea.category || 'activity',
+        start_date: idea.start_date || null,
+        time: idea.time || null,
+        end_time: idea.end_time || null,
+        end_date: idea.end_date || null,
+        location: idea.location || null,
+        website: idea.website || null,
+        google_maps_link: idea.google_maps_link || null,
+        notes: idea.notes || null,
+        is_home_location: idea.is_home_location || false,
+        latitude: idea.latitude || null,
+        longitude: idea.longitude || null,
+    });
+
+    currentTrip.ideas.splice(ideaIndex, 1);
+    sortDayItemsByTime(dayIndex);
+    renderIdeas();
+    renderDays();
+    triggerAutoSave();
+
+    // Close any open day picker
+    document.querySelectorAll('.idea-day-picker').forEach(el => el.remove());
+}
+
+/**
+ * Toggle the "Add to Day" picker for an idea card
+ */
+function toggleIdeaDayPicker(btn, ideaIndex) {
+    // Close any existing picker
+    document.querySelectorAll('.idea-day-picker').forEach(el => el.remove());
+
+    if (btn.classList.contains('picker-open')) {
+        btn.classList.remove('picker-open');
+        return;
+    }
+    btn.classList.add('picker-open');
+
+    const picker = document.createElement('div');
+    picker.className = 'idea-day-picker';
+
+    if (currentTrip.days.length === 0) {
+        picker.innerHTML = '<div class="idea-day-picker-empty">No days yet</div>';
+    } else {
+        currentTrip.days.forEach((day, i) => {
+            const label = day.date
+                ? `Day ${day.day_number}: ${new Date(day.date + 'T00:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'})}`
+                : `Day ${day.day_number}${day.title ? ': ' + day.title : ''}`;
+            const opt = document.createElement('button');
+            opt.className = 'idea-day-picker-opt';
+            opt.textContent = label;
+            opt.onclick = (e) => {
+                e.stopPropagation();
+                btn.classList.remove('picker-open');
+                moveIdeaToDay(ideaIndex, i);
+            };
+            picker.appendChild(opt);
+        });
+    }
+
+    btn.parentElement.appendChild(picker);
+
+    // Close picker when clicking outside
+    setTimeout(() => {
+        document.addEventListener('click', function closePicker(e) {
+            if (!picker.contains(e.target) && e.target !== btn) {
+                picker.remove();
+                btn.classList.remove('picker-open');
+                document.removeEventListener('click', closePicker);
+            }
+        });
+    }, 0);
 }
 
 /**
