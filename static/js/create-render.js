@@ -492,6 +492,9 @@ function renderIdeas() {
                         ${item.notes ? `<div class="item-meta">${escapeHtml(item.notes.substring(0, 200))}</div>` : ''}
                     </div>
                     <div class="item-actions">
+                        <button class="idea-add-to-day-btn" onclick="toggleIdeaDayPicker(this, ${index})" title="Add to day">
+                            <i class="fas fa-calendar-plus"></i>
+                        </button>
                         <button onclick="copyOrMoveItem(currentTrip.ideas[${index}], {type:'idea',ideaIndex:${index}})" title="Copy or move to another trip">
                             <i class="fas fa-copy"></i>
                         </button>

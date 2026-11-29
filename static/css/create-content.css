@@ -522,3 +522,48 @@
     color: #bbb;
     font-weight: 400;
 }
+
+/* "Add to Day" picker dropdown on idea cards */
+.item-card {
+    position: relative;
+}
+
+.idea-day-picker {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    z-index: 200;
+    min-width: 180px;
+    overflow: hidden;
+}
+
+.idea-day-picker-opt {
+    display: block;
+    width: 100%;
+    padding: 8px 14px;
+    text-align: left;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: #1a1a2e;
+}
+
+.idea-day-picker-opt:hover {
+    background: #f0f0f8;
+    color: #667eea;
+}
+
+.idea-day-picker-empty {
+    padding: 10px 14px;
+    color: #666;
+    font-size: 0.85rem;
+}
+
+.idea-add-to-day-btn {
+    color: #667eea !important;
+}
