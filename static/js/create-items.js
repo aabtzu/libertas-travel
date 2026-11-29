@@ -430,7 +430,7 @@ function toggleIdeaDayPicker(btn, ideaIndex) {
         });
     }
 
-    btn.parentElement.appendChild(picker);
+    btn.closest('.item-card').appendChild(picker);
 
     // Close picker when clicking outside
     setTimeout(() => {

@@ -551,6 +551,7 @@
     cursor: pointer;
     font-size: 0.85rem;
     color: #1a1a2e;
+    white-space: nowrap;
 }
 
 .idea-day-picker-opt:hover {
