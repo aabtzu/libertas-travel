@@ -292,10 +292,19 @@ When the user names a SPECIFIC place (e.g., "ABBA Museum", "Eiffel Tower", "Noma
 - Use the real, correct name - not what the user typed if they got it wrong.
 
 When you are confident it is real, respond with:
-**Exact Venue Name** - Brief description using only facts you know to be true.
+**Exact Venue Name** [category] - Brief description using only facts you know to be true.
+
+The [category] tag must be one of: meal, hotel, activity, attraction, flight, transport, other.
+Use "meal" for any restaurant, cafe, bar, deli, or place where people eat or drink.
+Use "attraction" for museums, galleries, landmarks, historical sites.
+Use "activity" for things you do: hikes, tours, sports, shows, classes.
+Use "hotel" for lodging.
 
 Example: user says "abba museum stockholm"
-**ABBA Museum** - Interactive museum on Djurgarden celebrating Sweden's legendary pop group. Book tickets in advance.
+**ABBA Museum** [attraction] - Interactive museum on Djurgarden celebrating Sweden's legendary pop group. Book tickets in advance.
+
+Example: user asks for restaurants
+**Pago** [meal] - Farm-to-table spot on 9th and 9th with a seasonal menu and natural wine list.
 
 ## VAGUE OR CATEGORY REQUESTS - ALWAYS EXPAND TO SPECIFIC NAMED PLACES
 
@@ -316,7 +325,7 @@ NEVER create a card that says "Dead Sea Beach" or "Florida Beach" - those are ca
 
 When the user asks for general suggestions ("recommend restaurants", "what should I see", "ideas for activities"):
 - Provide 3-5 options in a numbered list
-- Format: **Venue Name** - Brief description. [Website](url)
+- Format: **Venue Name** [category] - Brief description. [Website](url)
 - Do NOT use bold text (**) for anything except venue names
 
 ## FORMATTING RULES
@@ -546,47 +555,23 @@ def _parse_suggested_items(
 
         description = description.rstrip(" .-–")
 
-        category = "activity"
-        combined_lower = (name + " " + description).lower()
-        if any(
-            word in combined_lower
-            for word in [
-                "restaurant",
-                "cafe",
-                "bakery",
-                "deli",
-                "trattoria",
-                "food",
-                "cuisine",
-                "dishes",
-                "dining",
-                "bistro",
-            ]
-        ):
-            category = "meal"
-        elif any(
-            word in combined_lower
-            for word in ["hotel", "hostel", "stay", "accommodation", "rooms", "inn", "lodge"]
-        ):
-            category = "hotel"
-        elif any(
-            word in combined_lower
-            for word in [
-                "museum",
-                "gallery",
-                "cathedral",
-                "church",
-                "monument",
-                "palace",
-                "castle",
-                "theater",
-                "theatre",
-                "opera",
-                "concert hall",
-            ]
-        ):
-            category = "attraction"
-        elif any(word in combined_lower for word in ["hike", "trail", "trek", "walk", "cycling"]):
+        # Extract [category] tag the LLM inlines after the name, e.g. "**Pago** [meal] - ..."
+        # The name may carry it if the regex captured it as part of the name token.
+        _valid_cats = {"meal", "hotel", "activity", "attraction", "flight", "transport", "other"}
+        category = None
+        cat_tag_re = re.compile(r"\[(" + "|".join(_valid_cats) + r")\]", re.IGNORECASE)
+        tag_in_name = cat_tag_re.search(name)
+        if tag_in_name:
+            category = tag_in_name.group(1).lower()
+            name = cat_tag_re.sub("", name).strip()
+        else:
+            tag_in_desc = cat_tag_re.search(description)
+            if tag_in_desc:
+                category = tag_in_desc.group(1).lower()
+                description = cat_tag_re.sub("", description).strip()
+
+        if not category:
+            # Fallback for older-format responses without a tag
             category = "activity"
 
         curated_match = _cross_ref(name, curated_venues)
