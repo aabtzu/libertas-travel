@@ -187,7 +187,7 @@ function handleAddItem(e) {
 function deleteItem(dayIndex, itemIndex) {
     currentTrip.days[dayIndex].items.splice(itemIndex, 1);
     renderDays();
-    triggerAutoSave();
+    performAutoSave();
 }
 
 /**
@@ -356,7 +356,7 @@ function editIdea(ideaIndex) {
 function deleteIdea(index) {
     currentTrip.ideas.splice(index, 1);
     renderIdeas();
-    triggerAutoSave();
+    performAutoSave();
 }
 
 /**
