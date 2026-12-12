@@ -828,3 +828,22 @@ def serve_trip_asset(link: str, asset_id: int):
         return json_err("File not found on disk", status=404)
     mime = asset.get("mime_type") or "application/octet-stream"
     return send_file(file_path, mimetype=mime)
+
+
+@trips_bp.post("/api/trips/<link>/view-chat")
+@require_auth
+def trip_view_chat(link):
+    """Answer questions about a trip using the trip content as context."""
+    from agents.trips.handler import view_chat_handler
+
+    data = request.get_json(silent=True) or {}
+    message = (data.get("message") or "").strip()
+    history = data.get("history") or []
+    if not message:
+        return json_err("No message provided", status=400)
+    result, status = view_chat_handler(g.user_id, link, message, history)
+    if status == 429:
+        return json_err(result.get("error", "Limit reached"), status=429)
+    if not result.get("success"):
+        return json_err(result.get("error", "Chat error"), status=status)
+    return json_ok(result)

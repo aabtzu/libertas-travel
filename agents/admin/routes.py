@@ -597,3 +597,21 @@ def admin_test_writeup():
     if status != 200:
         return json_err(result.get("error", "Unknown error"), status=status)
     return json_ok(result)
+
+
+@admin_bp.get("/api/admin/token-usage")
+def admin_token_usage():
+    """Return per-user daily and all-time token usage summary.
+
+    Protected by X-Admin-Key header.
+    """
+    import os
+
+    secret_key = os.environ.get("SECRET_KEY", "")
+    provided = request.headers.get("X-Admin-Key", "")
+    if not secret_key or provided != secret_key:
+        return json_err("Unauthorized", status=401)
+
+    daily_limit = int(os.environ.get("DAILY_TOKEN_LIMIT", "150000"))
+    rows = db.get_all_usage_summary()
+    return json_ok({"daily_limit": daily_limit, "users": rows})

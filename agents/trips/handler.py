@@ -8,6 +8,7 @@ caching policy, and LLM invocation.
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 import database as db
@@ -291,3 +292,85 @@ def extract_user_writing_style(user_id: int, samples: str) -> tuple[dict, int]:
     db.set_user_profile(user_id, existing)
 
     return {"profile": profile_dict}, 200
+
+
+def view_chat_handler(user_id: int, link: str, message: str, history: list) -> tuple[dict, int]:
+    """Answer read-only questions about a trip using the trip content as context.
+
+    No tools, no mutations - just Q&A grounded in the trip data.
+    """
+    from agents.common.llm import HAIKU, make_llm
+
+    trip = db.get_trip_by_link(user_id, link)
+    if not trip:
+        # Allow public trips to be chatted about without auth
+        trip = db.get_trip_by_link(1, link)
+    if not trip:
+        return {"error": "Trip not found"}, 404
+
+    itinerary_data = trip.get("itinerary_data") or {}
+    if isinstance(itinerary_data, str):
+        try:
+            itinerary_data = json.loads(itinerary_data)
+        except (json.JSONDecodeError, ValueError):
+            itinerary_data = {}
+
+    # Build a compact text summary of the trip for the system prompt
+    title = trip.get("title", "")
+    days = itinerary_data.get("days", [])
+    ideas = itinerary_data.get("ideas", [])
+
+    day_lines = []
+    for day in days:
+        label = day.get("date") or day.get("label") or ""
+        for item in day.get("items", []):
+            day_lines.append(
+                f"- [{label}] {item.get('title', '')} ({item.get('category', '')}): {item.get('notes', '')[:120]}"
+            )
+
+    idea_lines = [
+        f"- {i.get('title', '')} ({i.get('category', '')}): {i.get('notes', '')[:80]}"
+        for i in ideas
+    ]
+
+    trip_text = f"Trip: {title}\n\nItinerary:\n" + "\n".join(day_lines[:80])
+    if idea_lines:
+        trip_text += "\n\nIdeas pile:\n" + "\n".join(idea_lines[:20])
+
+    system_prompt = (
+        "You are a helpful assistant answering questions about this travel itinerary. "
+        "Only use the information provided. Be concise.\n\n" + trip_text
+    )
+
+    daily_limit = int(os.environ.get("DAILY_TOKEN_LIMIT", "150000"))
+    usage = db.get_daily_usage(user_id)
+    if usage["total_tokens"] >= daily_limit:
+        return {
+            "error": "Daily usage limit reached. Try again tomorrow.",
+            "limit_exceeded": True,
+        }, 429
+
+    bot = make_llm(model=HAIKU, max_tokens=512)
+    msgs = []
+    for h in history[-6:]:
+        content = h.get("content", "").strip()
+        if content:
+            msgs.append({"role": h.get("role", "user"), "content": content})
+    msgs.append({"role": "user", "content": message})
+
+    try:
+        response = bot.call_api(
+            system_prompt=system_prompt, messages=msgs, return_full_response=True
+        )
+        reply = "".join(b.text for b in response.content if hasattr(b, "text"))
+        try:
+            db.log_token_usage(
+                user_id,
+                getattr(response.usage, "input_tokens", 0),
+                getattr(response.usage, "output_tokens", 0),
+            )
+        except Exception:
+            pass
+        return {"success": True, "response": reply}, 200
+    except Exception as e:
+        return {"error": f"Chat error: {e}"}, 500

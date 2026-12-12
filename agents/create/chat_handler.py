@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import database as db
@@ -63,6 +64,15 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
             style_rules = style_profile["rules"]
     except Exception:
         pass
+
+    # Enforce per-user daily token budget before hitting the API
+    daily_limit = int(os.environ.get("DAILY_TOKEN_LIMIT", "150000"))
+    usage = db.get_daily_usage(user_id)
+    if usage["total_tokens"] >= daily_limit:
+        return {
+            "error": "Daily usage limit reached. Try again tomorrow.",
+            "limit_exceeded": True,
+        }, 429
 
     system_prompt = _build_venue_chat_prompt(trip_context, curated_venues, style_rules=style_rules)
 
@@ -401,6 +411,15 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
                 continue
 
             break
+
+        try:
+            db.log_token_usage(
+                user_id,
+                getattr(response.usage, "input_tokens", 0),
+                getattr(response.usage, "output_tokens", 0),
+            )
+        except Exception as _te:
+            print(f"[chat] Warning: could not log token usage: {_te}")
 
         display_text = _clean_response_text(response_text)
         suggested_items = _parse_suggested_items(

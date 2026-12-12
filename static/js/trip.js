@@ -506,3 +506,61 @@ var mapPolling = (function() {
     // Expose function to trigger fast polling after regen
     return { startFastPolling: startFastPolling };
 })();
+
+// ===================== Trip view chat =====================
+
+var _tripChatHistory = [];
+var _tripChatOpen = false;
+
+function toggleTripChat() {
+    _tripChatOpen = !_tripChatOpen;
+    var drawer = document.getElementById('trip-chat-drawer');
+    if (_tripChatOpen) {
+        drawer.classList.remove('hidden');
+        document.getElementById('trip-chat-input').focus();
+    } else {
+        drawer.classList.add('hidden');
+    }
+}
+
+function _tripChatAppend(role, text) {
+    var msgs = document.getElementById('trip-chat-messages');
+    var div = document.createElement('div');
+    div.className = 'trip-chat-msg ' + role;
+    div.textContent = text;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+}
+
+async function sendTripChatMessage() {
+    var input = document.getElementById('trip-chat-input');
+    var message = input.value.trim();
+    if (!message) return;
+    input.value = '';
+
+    _tripChatAppend('user', message);
+    _tripChatHistory.push({role: 'user', content: message});
+
+    var tripLink = window.location.pathname.split('/').pop();
+    var sendBtn = document.querySelector('.trip-chat-send');
+    sendBtn.disabled = true;
+
+    try {
+        var res = await fetch('/api/trips/' + tripLink + '/view-chat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({message: message, history: _tripChatHistory.slice(-6)})
+        });
+        var data = await res.json();
+        if (data.success) {
+            _tripChatAppend('assistant', data.response);
+            _tripChatHistory.push({role: 'assistant', content: data.response});
+        } else {
+            _tripChatAppend('assistant', data.error || 'Something went wrong. Please try again.');
+        }
+    } catch (e) {
+        _tripChatAppend('assistant', 'Network error. Please try again.');
+    }
+    sendBtn.disabled = false;
+    document.getElementById('trip-chat-input').focus();
+}

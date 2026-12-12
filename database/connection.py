@@ -335,6 +335,21 @@ def init_db():
             cursor.execute(DDL_SQLITE_INDEX_COLLABORATORS_TRIP)
             cursor.execute(DDL_SQLITE_INDEX_COLLABORATORS_USER)
 
+        # Token usage table
+        from database.token_usage import (
+            DDL_PG_CREATE_TOKEN_USAGE,
+            DDL_PG_INDEX_TOKEN_USAGE_USER_DATE,
+            DDL_SQLITE_CREATE_TOKEN_USAGE,
+            DDL_SQLITE_INDEX_TOKEN_USAGE_USER_DATE,
+        )
+
+        if USE_POSTGRES:
+            cursor.execute(DDL_PG_CREATE_TOKEN_USAGE)
+            cursor.execute(DDL_PG_INDEX_TOKEN_USAGE_USER_DATE)
+        else:
+            cursor.execute(DDL_SQLITE_CREATE_TOKEN_USAGE)
+            cursor.execute(DDL_SQLITE_INDEX_TOKEN_USAGE_USER_DATE)
+
         # Trip assets table
         from database.assets import (
             DDL_PG_CREATE_ASSETS,
