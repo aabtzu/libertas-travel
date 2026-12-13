@@ -14,9 +14,10 @@
     <link rel="stylesheet" href="/static/css/main.css?v=19">
     <link rel="stylesheet" href="/static/css/main-extras.css?v=1">
     <link rel="stylesheet" href="/static/css/main-mobile-modal.css?v=2">
-    <link rel="stylesheet" href="/static/css/trip.css?v=12">
+    <link rel="stylesheet" href="/static/css/trip.css?v=14">
     <link rel="stylesheet" href="/static/css/trip-calendar.css?v=3">
     <link rel="stylesheet" href="/static/css/trip-responsive.css?v=2">
+    <link rel="stylesheet" href="/static/css/create-chat.css?v=12">
 </head>
 <body>
     {{ nav | safe }}
@@ -120,23 +121,30 @@
     <script src="/static/js/main.js?v=8"></script>
     <script src="/static/js/calendar.js?v=3"></script>
     <script src="/static/js/item-detail.js?v=1"></script>
-    <script src="/static/js/trip.js?v=13"></script>
+    <script src="/static/js/trip.js?v=14"></script>
 
-    <!-- Trip view chat -->
-    <button id="trip-ask-btn" class="trip-ask-btn" onclick="toggleTripChat()" title="Ask about this trip">
+    <!-- Trip view chat sidebar (same UI as editor) -->
+    <aside class="editor-sidebar" id="chat-sidebar">
+        <div class="sidebar-header">
+            <h3><i class="fas fa-compass"></i> Trip Assistant</h3>
+            <p>Ask about this trip</p>
+            <button class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close chat">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <textarea id="chat-input" class="chat-input" placeholder="Ask about this trip..." rows="1"></textarea>
+                <button id="chat-send-btn" class="chat-send-btn">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <button class="mobile-chat-fab" id="mobile-chat-fab" aria-label="Open trip assistant">
         <i class="fas fa-comment"></i>
-        <span class="trip-ask-label">Ask</span>
     </button>
-    <div id="trip-chat-drawer" class="trip-chat-drawer hidden">
-        <div class="trip-chat-header">
-            <span>Ask about this trip</span>
-            <button class="trip-chat-close" onclick="toggleTripChat()">&times;</button>
-        </div>
-        <div id="trip-chat-messages" class="trip-chat-messages"></div>
-        <div class="trip-chat-input-row">
-            <input type="text" id="trip-chat-input" class="trip-chat-input" placeholder="Ask a question..." onkeydown="if(event.key==='Enter')sendTripChatMessage()">
-            <button class="trip-chat-send" onclick="sendTripChatMessage()"><i class="fas fa-paper-plane"></i></button>
-        </div>
-    </div>
 </body>
 </html>

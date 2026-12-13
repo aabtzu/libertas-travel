@@ -510,57 +510,118 @@ var mapPolling = (function() {
 // ===================== Trip view chat =====================
 
 var _tripChatHistory = [];
-var _tripChatOpen = false;
+var _tripChatAbort = null;
 
-function toggleTripChat() {
-    _tripChatOpen = !_tripChatOpen;
-    var drawer = document.getElementById('trip-chat-drawer');
-    if (_tripChatOpen) {
-        drawer.classList.remove('hidden');
-        document.getElementById('trip-chat-input').focus();
-    } else {
-        drawer.classList.add('hidden');
+(function initTripChat() {
+    var sidebar = document.getElementById('chat-sidebar');
+    var overlay = document.getElementById('sidebar-overlay');
+    var fab = document.getElementById('mobile-chat-fab');
+    var closeBtn = document.getElementById('sidebar-close-btn');
+    var sendBtn = document.getElementById('chat-send-btn');
+    var input = document.getElementById('chat-input');
+
+    if (!sidebar) return;
+
+    function openSidebar() {
+        sidebar.classList.add('open');
+        if (overlay) overlay.classList.add('visible');
+        if (input) input.focus();
     }
-}
+
+    function closeSidebar() {
+        sidebar.classList.remove('open');
+        if (overlay) overlay.classList.remove('visible');
+    }
+
+    if (fab) fab.addEventListener('click', openSidebar);
+    if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+    if (overlay) overlay.addEventListener('click', closeSidebar);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && sidebar.classList.contains('open')) closeSidebar();
+    });
+
+    if (input) {
+        LibertasChat.init(input, sendBtn, function(msg) { _tripChatSend(msg); });
+    }
+    if (sendBtn) {
+        sendBtn.addEventListener('click', function() {
+            var msg = input ? input.value.trim() : '';
+            if (msg) _tripChatSend(msg);
+        });
+    }
+
+    // On desktop, sidebar is always visible alongside content (not a drawer).
+    // The FAB only shows on mobile via CSS.
+    if (window.innerWidth >= 1024) {
+        openSidebar();
+    }
+})();
 
 function _tripChatAppend(role, text) {
-    var msgs = document.getElementById('trip-chat-messages');
-    var div = document.createElement('div');
-    div.className = 'trip-chat-msg ' + role;
-    div.textContent = text;
-    msgs.appendChild(div);
+    var msgs = document.getElementById('chat-messages');
+    if (!msgs) return;
+    var msgDiv = document.createElement('div');
+    msgDiv.className = 'chat-message ' + role;
+    var avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.innerHTML = role === 'assistant'
+        ? '<i class="fas fa-feather-alt"></i>'
+        : '<i class="fas fa-user"></i>';
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = mdToHtml(text);
+    msgDiv.appendChild(avatar);
+    msgDiv.appendChild(bubble);
+    msgs.appendChild(msgDiv);
     msgs.scrollTop = msgs.scrollHeight;
 }
 
-async function sendTripChatMessage() {
-    var input = document.getElementById('trip-chat-input');
-    var message = input.value.trim();
-    if (!message) return;
-    input.value = '';
+function _tripChatTyping() {
+    var msgs = document.getElementById('chat-messages');
+    if (!msgs) return null;
+    var indicator = document.createElement('div');
+    indicator.className = 'chat-message assistant';
+    indicator.id = 'trip-typing-indicator';
+    indicator.innerHTML = '<div class="avatar"><i class="fas fa-feather-alt"></i></div>'
+        + '<div class="bubble typing-indicator"><span></span><span></span><span></span></div>';
+    msgs.appendChild(indicator);
+    msgs.scrollTop = msgs.scrollHeight;
+    return indicator;
+}
+
+async function _tripChatSend(message) {
+    var input = document.getElementById('chat-input');
+    var sendBtn = document.getElementById('chat-send-btn');
+    if (input) input.value = '';
 
     _tripChatAppend('user', message);
     _tripChatHistory.push({role: 'user', content: message});
 
-    var tripLink = window.location.pathname.split('/').pop();
-    var sendBtn = document.querySelector('.trip-chat-send');
-    sendBtn.disabled = true;
+    var typing = _tripChatTyping();
+    if (sendBtn) sendBtn.disabled = true;
+
+    var tripLink = window.location.pathname.replace(/^\//, '').replace(/\.html$/, '');
+    if (tripLink.includes('/')) tripLink = tripLink.split('/').pop();
+
+    if (_tripChatAbort) _tripChatAbort.abort();
+    _tripChatAbort = new AbortController();
 
     try {
         var res = await fetch('/api/trips/' + tripLink + '/view-chat', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({message: message, history: _tripChatHistory.slice(-6)})
+            body: JSON.stringify({message: message, history: _tripChatHistory.slice(-6)}),
+            signal: _tripChatAbort.signal
         });
         var data = await res.json();
-        if (data.success) {
-            _tripChatAppend('assistant', data.response);
-            _tripChatHistory.push({role: 'assistant', content: data.response});
-        } else {
-            _tripChatAppend('assistant', data.error || 'Something went wrong. Please try again.');
-        }
+        if (typing) typing.remove();
+        var reply = data.success ? data.response : (data.error || 'Something went wrong. Please try again.');
+        _tripChatAppend('assistant', reply);
+        if (data.success) _tripChatHistory.push({role: 'assistant', content: data.response});
     } catch (e) {
-        _tripChatAppend('assistant', 'Network error. Please try again.');
+        if (typing) typing.remove();
+        if (e.name !== 'AbortError') _tripChatAppend('assistant', 'Network error. Please try again.');
     }
-    sendBtn.disabled = false;
-    document.getElementById('trip-chat-input').focus();
+    if (sendBtn) sendBtn.disabled = false;
+    if (input) input.focus();
 }
