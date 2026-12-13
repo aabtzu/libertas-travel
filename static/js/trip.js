@@ -540,15 +540,20 @@ var _tripChatAbort = null;
         if (e.key === 'Escape' && sidebar.classList.contains('open')) closeSidebar();
     });
 
-    if (input) {
-        LibertasChat.init(input, sendBtn, function(msg) { _tripChatSend(msg); });
-    }
-    if (sendBtn) {
-        sendBtn.addEventListener('click', function() {
-            var msg = input ? input.value.trim() : '';
-            if (msg) _tripChatSend(msg);
+    LibertasChat.init({
+        inputId: 'chat-input',
+        sendBtnId: 'chat-send-btn',
+        onSend: function(msg) { _tripChatSend(msg); }
+    });
+
+    document.querySelectorAll('.suggestion-chip').forEach(function(chip) {
+        chip.addEventListener('click', function() {
+            if (input) {
+                input.value = chip.textContent;
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+            }
         });
-    }
+    });
 
     // On desktop, sidebar is always visible alongside content (not a drawer).
     // The FAB only shows on mobile via CSS.
@@ -598,20 +603,14 @@ async function _tripChatSend(message) {
     _tripChatHistory.push({role: 'user', content: message});
 
     var typing = _tripChatTyping();
-    if (sendBtn) sendBtn.disabled = true;
-
     var tripLink = window.location.pathname.replace(/^\//, '').replace(/\.html$/, '');
     if (tripLink.includes('/')) tripLink = tripLink.split('/').pop();
-
-    if (_tripChatAbort) _tripChatAbort.abort();
-    _tripChatAbort = new AbortController();
 
     try {
         var res = await fetch('/api/trips/' + tripLink + '/view-chat', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({message: message, history: _tripChatHistory.slice(-6)}),
-            signal: _tripChatAbort.signal
+            body: JSON.stringify({message: message, history: _tripChatHistory.slice(-6)})
         });
         var data = await res.json();
         if (typing) typing.remove();
@@ -622,6 +621,4 @@ async function _tripChatSend(message) {
         if (typing) typing.remove();
         if (e.name !== 'AbortError') _tripChatAppend('assistant', 'Network error. Please try again.');
     }
-    if (sendBtn) sendBtn.disabled = false;
-    if (input) input.focus();
 }

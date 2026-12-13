@@ -121,7 +121,7 @@
     <script src="/static/js/main.js?v=8"></script>
     <script src="/static/js/calendar.js?v=3"></script>
     <script src="/static/js/item-detail.js?v=1"></script>
-    <script src="/static/js/trip.js?v=14"></script>
+    <script src="/static/js/trip.js?v=15"></script>
 
     <!-- Trip view chat sidebar (same UI as editor) -->
     <aside class="editor-sidebar" id="chat-sidebar">
@@ -134,6 +134,11 @@
         </div>
         <div class="chat-messages" id="chat-messages"></div>
         <div class="chat-input-container">
+            <div class="quick-suggestions">
+                <span class="suggestion-chip">What should I do on day 1?</span>
+                <span class="suggestion-chip">Restaurant tips</span>
+                <span class="suggestion-chip">What to pack?</span>
+            </div>
             <div class="chat-input-wrapper">
                 <textarea id="chat-input" class="chat-input" placeholder="Ask about this trip..." rows="1"></textarea>
                 <button id="chat-send-btn" class="chat-send-btn">
