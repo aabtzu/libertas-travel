@@ -120,6 +120,23 @@
     <script src="/static/js/main.js?v=8"></script>
     <script src="/static/js/calendar.js?v=3"></script>
     <script src="/static/js/item-detail.js?v=1"></script>
-    <script src="/static/js/trip.js?v=12"></script>
+    <script src="/static/js/trip.js?v=13"></script>
+
+    <!-- Trip view chat -->
+    <button id="trip-ask-btn" class="trip-ask-btn" onclick="toggleTripChat()" title="Ask about this trip">
+        <i class="fas fa-comment"></i>
+        <span class="trip-ask-label">Ask</span>
+    </button>
+    <div id="trip-chat-drawer" class="trip-chat-drawer hidden">
+        <div class="trip-chat-header">
+            <span>Ask about this trip</span>
+            <button class="trip-chat-close" onclick="toggleTripChat()">&times;</button>
+        </div>
+        <div id="trip-chat-messages" class="trip-chat-messages"></div>
+        <div class="trip-chat-input-row">
+            <input type="text" id="trip-chat-input" class="trip-chat-input" placeholder="Ask a question..." onkeydown="if(event.key==='Enter')sendTripChatMessage()">
+            <button class="trip-chat-send" onclick="sendTripChatMessage()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
 </body>
 </html>
