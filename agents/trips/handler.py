@@ -368,7 +368,7 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
     edit_note = (
         (
             "You can edit this trip using the provided tools. "
-            "When asked to move, delete, or add items, or to change dates, use the tools — do not just describe what to do."
+            "When asked to move, delete, or add items, or to change dates, use the tools. Do not just describe what to do."
         )
         if can_edit
         else ("This is a shared trip you do not own. You can answer questions but cannot edit it.")
