@@ -563,6 +563,61 @@ class TestMergeTrips:
         finally:
             db.delete_trip(1, src)
 
+    def test_merge_with_dates_preserves_target_start_date_when_days_lack_date_field(self, client):
+        """Merging with_dates must not reset target start_date when target days only have day_number."""
+        import database as db
+
+        src = self._create(client, "Flight Receipt Trip")
+        dst = self._create(client, "Jan 16-31 Trip")
+        try:
+            # Source: a parsed flight receipt with one day that has a date
+            src_idata = db.get_trip_by_link(1, src).get("itinerary_data") or {}
+            src_idata["start_date"] = "2027-01-20"
+            src_idata["end_date"] = "2027-01-20"
+            src_idata["days"] = [
+                {
+                    "day_number": 1,
+                    "date": "2027-01-20",
+                    "items": [{"title": "Flight to India", "category": "flight"}],
+                }
+            ]
+            db.update_trip_itinerary_data(1, src, src_idata)
+
+            # Target: an older trip whose days have day_number but no date field
+            dst_idata = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
+            dst_idata["start_date"] = "2027-01-16"
+            dst_idata["end_date"] = "2027-01-31"
+            dst_idata["days"] = [
+                {
+                    "day_number": i + 1,
+                    "items": [{"title": f"Day {i + 1} activity", "category": "activity"}],
+                }
+                for i in range(16)
+            ]
+            db.update_trip_itinerary_data(1, dst, dst_idata)
+
+            resp = client.post(
+                "/api/trips/merge",
+                json={
+                    "source_link": src,
+                    "target_link": dst,
+                    "action": "copy",
+                    "mode": "with_dates",
+                },
+            )
+            assert resp.status_code == 200
+
+            merged = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
+            # Start date must stay Jan 16, not get overwritten by source's Jan 20
+            assert merged.get("start_date") == "2027-01-16", (
+                f"start_date was reset: {merged.get('start_date')}"
+            )
+            # All 16 original days must still be present plus the 1 appended source day
+            assert len(merged.get("days", [])) == 17
+        finally:
+            db.delete_trip(1, src)
+            db.delete_trip(1, dst)
+
     def test_merge_invalid_action_rejected(self, client):
         import database as db
 
