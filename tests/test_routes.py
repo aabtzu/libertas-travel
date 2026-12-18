@@ -575,7 +575,11 @@ class TestMergeTrips:
             src_idata["start_date"] = "2027-01-20"
             src_idata["end_date"] = "2027-01-20"
             src_idata["days"] = [
-                {"day_number": 1, "date": "2027-01-20", "items": [{"title": "Flight to India", "category": "flight"}]}
+                {
+                    "day_number": 1,
+                    "date": "2027-01-20",
+                    "items": [{"title": "Flight to India", "category": "flight"}],
+                }
             ]
             db.update_trip_itinerary_data(1, src, src_idata)
 
@@ -584,20 +588,30 @@ class TestMergeTrips:
             dst_idata["start_date"] = "2027-01-16"
             dst_idata["end_date"] = "2027-01-31"
             dst_idata["days"] = [
-                {"day_number": i + 1, "items": [{"title": f"Day {i+1} activity", "category": "activity"}]}
+                {
+                    "day_number": i + 1,
+                    "items": [{"title": f"Day {i + 1} activity", "category": "activity"}],
+                }
                 for i in range(16)
             ]
             db.update_trip_itinerary_data(1, dst, dst_idata)
 
             resp = client.post(
                 "/api/trips/merge",
-                json={"source_link": src, "target_link": dst, "action": "copy", "mode": "with_dates"},
+                json={
+                    "source_link": src,
+                    "target_link": dst,
+                    "action": "copy",
+                    "mode": "with_dates",
+                },
             )
             assert resp.status_code == 200
 
             merged = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
             # Start date must stay Jan 16, not get overwritten by source's Jan 20
-            assert merged.get("start_date") == "2027-01-16", f"start_date was reset: {merged.get('start_date')}"
+            assert merged.get("start_date") == "2027-01-16", (
+                f"start_date was reset: {merged.get('start_date')}"
+            )
             # All 16 original days must still be present plus the 1 appended source day
             assert len(merged.get("days", [])) == 17
         finally:

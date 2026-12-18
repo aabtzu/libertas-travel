@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date as _date
+from datetime import timedelta
 from typing import Any
 
 import database as db
@@ -212,8 +214,6 @@ def merge_trips_handler(
         # min(day_dates), skips dateless days, and overwrites with the source date.
         target_start = target_data.get("start_date")
         if target_start and any(not d.get("date") for d in target_days):
-            from datetime import date as _date, timedelta
-
             try:
                 ts = _date.fromisoformat(target_start)
                 for i, day in enumerate(target_days):
