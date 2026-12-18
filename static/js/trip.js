@@ -617,6 +617,10 @@ async function _tripChatSend(message) {
         var reply = data.success ? data.response : (data.error || 'Something went wrong. Please try again.');
         _tripChatAppend('assistant', reply);
         if (data.success) _tripChatHistory.push({role: 'assistant', content: data.response});
+        if (data.reload) {
+            // The chat made edits to the trip - reload the page to reflect them.
+            setTimeout(function() { window.location.reload(); }, 1200);
+        }
     } catch (e) {
         if (typing) typing.remove();
         if (e.name !== 'AbortError') _tripChatAppend('assistant', 'Network error. Please try again.');
