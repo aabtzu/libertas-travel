@@ -206,6 +206,22 @@ def merge_trips_handler(
             return {"error": "Target trip not found"}, 404
 
         target_days = target_data.get("days", [])
+
+        # Backfill date fields on target days that only have day_number.
+        # Without this, update_trip_itinerary_data recalculates start_date from
+        # min(day_dates), skips dateless days, and overwrites with the source date.
+        target_start = target_data.get("start_date")
+        if target_start and any(not d.get("date") for d in target_days):
+            from datetime import date as _date, timedelta
+
+            try:
+                ts = _date.fromisoformat(target_start)
+                for i, day in enumerate(target_days):
+                    if not day.get("date"):
+                        day["date"] = (ts + timedelta(days=i)).isoformat()
+            except ValueError:
+                pass
+
         target_days.extend(source_days)
         target_data["days"] = target_days
 
