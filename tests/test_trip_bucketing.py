@@ -45,13 +45,14 @@ class TestBucketTripByDate:
 
 class TestSortTripsForDisplay:
     def test_upcoming_then_past_then_undated(self):
-        # Sort key already groups buckets in this order; verify ordering.
+        # _sort_trips_for_display uses datetime.now(), so use dates far enough
+        # in the future/past to stay unambiguous for years.
         trips = [
-            {"title": "Past A", "itinerary_data": {"start_date": "2025-01-01"}},
-            {"title": "Future B", "itinerary_data": {"start_date": "2027-01-01"}},
+            {"title": "Past A", "itinerary_data": {"start_date": "2020-01-01"}},
+            {"title": "Future B", "itinerary_data": {"start_date": "2028-01-01"}},
             {"title": "Undated", "itinerary_data": {}},
-            {"title": "Future A", "itinerary_data": {"start_date": "2026-12-01"}},
+            {"title": "Future A", "itinerary_data": {"start_date": "2027-06-01"}},
         ]
         sorted_titles = [t["title"] for t in _sort_trips_for_display(trips)]
-        # Future A (2026-12) before Future B (2027), then Past, then Undated
+        # Future A (2027-06) before Future B (2028), then Past, then Undated
         assert sorted_titles == ["Future A", "Future B", "Past A", "Undated"]
