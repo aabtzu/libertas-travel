@@ -618,6 +618,61 @@ class TestMergeTrips:
             db.delete_trip(1, src)
             db.delete_trip(1, dst)
 
+    def test_merge_with_dates_preserves_start_date_when_itinerary_lacks_start_date(self, client):
+        """Merging with_dates must not reset start_date when itinerary_data lacks start_date
+        but the trips table dates column has the correct range."""
+        import database as db
+
+        src = self._create(client, "Flight Receipt No Start Date")
+        dst = self._create(client, "Jan 16-31 Trip No IData Start")
+        try:
+            src_idata = db.get_trip_by_link(1, src).get("itinerary_data") or {}
+            src_idata["start_date"] = "2027-01-20"
+            src_idata["end_date"] = "2027-01-20"
+            src_idata["days"] = [
+                {
+                    "day_number": 1,
+                    "date": "2027-01-20",
+                    "items": [{"title": "Flight YUL-MSP", "category": "flight"}],
+                }
+            ]
+            db.update_trip_itinerary_data(1, src, src_idata)
+
+            # Target: days have day_number but NO date, and itinerary_data has no start_date.
+            # The trips table dates column is the only source of truth for the start.
+            dst_idata = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
+            dst_idata.pop("start_date", None)
+            dst_idata.pop("end_date", None)
+            dst_idata["days"] = [
+                {
+                    "day_number": i + 1,
+                    "items": [{"title": f"Day {i + 1} activity", "category": "activity"}],
+                }
+                for i in range(16)
+            ]
+            db.update_trip_itinerary_data(1, dst, dst_idata)
+            # Set the trips-table dates column so the fallback parser can read it.
+            db.update_trip(1, dst, {"dates": "2027-01-16 - 2027-01-31"})
+
+            resp = client.post(
+                "/api/trips/merge",
+                json={
+                    "source_link": src,
+                    "target_link": dst,
+                    "action": "copy",
+                    "mode": "with_dates",
+                },
+            )
+            assert resp.status_code == 200
+
+            merged = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
+            assert merged.get("start_date") == "2027-01-16", (
+                f"start_date was reset: {merged.get('start_date')}"
+            )
+        finally:
+            db.delete_trip(1, src)
+            db.delete_trip(1, dst)
+
     def test_merge_invalid_action_rejected(self, client):
         import database as db
 

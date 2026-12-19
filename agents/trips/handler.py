@@ -159,6 +159,18 @@ def clone_ideas_between_trips(user_id: int, source_link: str, target_link: str) 
     return {"added": added}, 200
 
 
+def _parse_start_from_dates_field(dates: str) -> str | None:
+    """Extract the start date from a trips-table dates string like '2027-01-16 - 2027-01-31'."""
+    if not dates:
+        return None
+    part = dates.split(" - ")[0].strip()
+    try:
+        _date.fromisoformat(part)
+        return part
+    except ValueError:
+        return None
+
+
 def merge_trips_handler(
     user_id: int, source_link: str, target_link: str, action: str, mode: str = "ideas"
 ) -> tuple[dict, int]:
@@ -212,7 +224,11 @@ def merge_trips_handler(
         # Backfill date fields on target days that only have day_number.
         # Without this, update_trip_itinerary_data recalculates start_date from
         # min(day_dates), skips dateless days, and overwrites with the source date.
-        target_start = target_data.get("start_date")
+        # Fall back to the trips-table "dates" column if itinerary_data lacks start_date
+        # (older trips or trips whose itinerary_data was never back-synced).
+        target_start = target_data.get("start_date") or _parse_start_from_dates_field(
+            target.get("dates", "")
+        )
         if target_start and any(not d.get("date") for d in target_days):
             try:
                 ts = _date.fromisoformat(target_start)
@@ -221,6 +237,12 @@ def merge_trips_handler(
                         day["date"] = (ts + timedelta(days=i)).isoformat()
             except ValueError:
                 pass
+
+        # After merging, pin start_date to the target's original start so that
+        # update_trip_itinerary_data (which recalculates from min(day_dates)) can't
+        # drift earlier if the source trip predates the target.
+        if target_start:
+            target_data["start_date"] = target_start
 
         target_days.extend(source_days)
         target_data["days"] = target_days
