@@ -159,6 +159,57 @@ def clone_ideas_between_trips(user_id: int, source_link: str, target_link: str) 
     return {"added": added}, 200
 
 
+def _resolve_day_date(day: dict, trip_start: str | None, index: int) -> str | None:
+    """Return an ISO date string for a day, deriving it from trip_start + index if needed."""
+    if day.get("date"):
+        return day["date"]
+    if not trip_start:
+        return None
+    try:
+        return (_date.fromisoformat(trip_start) + timedelta(days=index)).isoformat()
+    except ValueError:
+        return None
+
+
+def _merge_days_by_date(
+    target_days: list[dict],
+    target_start: str | None,
+    source_days: list[dict],
+    source_start: str | None,
+) -> list[dict]:
+    """Merge two day lists into a single date-sorted list.
+
+    Days that share the same date are combined (items appended).
+    Days without a resolvable date are appended after all dated days.
+    """
+    by_date: dict[str, dict] = {}
+    undated: list[dict] = []
+
+    for i, day in enumerate(target_days):
+        d = _resolve_day_date(day, target_start, i)
+        if d:
+            if d not in by_date:
+                by_date[d] = {"date": d, "day_number": 0, "items": []}
+            by_date[d]["items"].extend(day.get("items", []))
+        else:
+            undated.append(day)
+
+    for i, day in enumerate(source_days):
+        d = _resolve_day_date(day, source_start, i)
+        if d:
+            if d not in by_date:
+                by_date[d] = {"date": d, "day_number": 0, "items": []}
+            by_date[d]["items"].extend(day.get("items", []))
+        else:
+            undated.append(day)
+
+    sorted_days = sorted(by_date.values(), key=lambda x: x["date"])
+    sorted_days.extend(undated)
+    for i, day in enumerate(sorted_days):
+        day["day_number"] = i + 1
+    return sorted_days
+
+
 def _parse_start_from_dates_field(dates: str) -> str | None:
     """Extract the start date from a trips-table dates string like '2027-01-16 - 2027-01-31'."""
     if not dates:
@@ -210,7 +261,6 @@ def merge_trips_handler(
         return {"error": "Source trip not found"}, 404
 
     if mode == "with_dates":
-        # Append source's day entries (with their items) to target's days list.
         source_days = source_data.get("days", [])
         if not source_days:
             return {"error": "Source trip has no day entries to merge"}, 400
@@ -220,35 +270,19 @@ def merge_trips_handler(
             return {"error": "Target trip not found"}, 404
 
         target_days = target_data.get("days", [])
+        source_ideas = source_data.get("ideas", [])
 
-        # Backfill date fields on target days that only have day_number.
-        # Without this, update_trip_itinerary_data recalculates start_date from
-        # min(day_dates), skips dateless days, and overwrites with the source date.
-        # Fall back to the trips-table "dates" column if itinerary_data lacks start_date
-        # (older trips or trips whose itinerary_data was never back-synced).
+        # Resolve each trip's start date, falling back to the trips-table dates column.
         target_start = target_data.get("start_date") or _parse_start_from_dates_field(
             target.get("dates", "")
         )
-        if target_start and any(not d.get("date") for d in target_days):
-            try:
-                ts = _date.fromisoformat(target_start)
-                for i, day in enumerate(target_days):
-                    if not day.get("date"):
-                        day["date"] = (ts + timedelta(days=i)).isoformat()
-            except ValueError:
-                pass
+        source_start = source_data.get("start_date") or _parse_start_from_dates_field(
+            source.get("dates", "")
+        )
 
-        # After merging, pin start_date to the target's original start so that
-        # update_trip_itinerary_data (which recalculates from min(day_dates)) can't
-        # drift earlier if the source trip predates the target.
-        if target_start:
-            target_data["start_date"] = target_start
+        merged_days = _merge_days_by_date(target_days, target_start, source_days, source_start)
+        target_data["days"] = merged_days
 
-        target_days.extend(source_days)
-        target_data["days"] = target_days
-
-        # Also carry over any ideas from source
-        source_ideas = source_data.get("ideas", [])
         if source_ideas:
             target_data.setdefault("ideas", []).extend(source_ideas)
 

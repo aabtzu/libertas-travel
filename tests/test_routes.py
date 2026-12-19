@@ -564,13 +564,16 @@ class TestMergeTrips:
             db.delete_trip(1, src)
 
     def test_merge_with_dates_preserves_target_start_date_when_days_lack_date_field(self, client):
-        """Merging with_dates must not reset target start_date when target days only have day_number."""
+        """Merging with_dates must not reset target start_date when target days only have day_number.
+
+        The source's Jan 20 overlaps with target day 5 (Jan 16+4), so both items land on the
+        same date slot: 16 days total (not 17), and start_date stays Jan 16.
+        """
         import database as db
 
         src = self._create(client, "Flight Receipt Trip")
         dst = self._create(client, "Jan 16-31 Trip")
         try:
-            # Source: a parsed flight receipt with one day that has a date
             src_idata = db.get_trip_by_link(1, src).get("itinerary_data") or {}
             src_idata["start_date"] = "2027-01-20"
             src_idata["end_date"] = "2027-01-20"
@@ -583,7 +586,6 @@ class TestMergeTrips:
             ]
             db.update_trip_itinerary_data(1, src, src_idata)
 
-            # Target: an older trip whose days have day_number but no date field
             dst_idata = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
             dst_idata["start_date"] = "2027-01-16"
             dst_idata["end_date"] = "2027-01-31"
@@ -608,12 +610,18 @@ class TestMergeTrips:
             assert resp.status_code == 200
 
             merged = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
-            # Start date must stay Jan 16, not get overwritten by source's Jan 20
             assert merged.get("start_date") == "2027-01-16", (
                 f"start_date was reset: {merged.get('start_date')}"
             )
-            # All 16 original days must still be present plus the 1 appended source day
-            assert len(merged.get("days", [])) == 17
+            # Source Jan 20 merges with target's day 5 (also Jan 20): still 16 unique date slots.
+            assert len(merged.get("days", [])) == 16
+
+            # The Jan 20 slot must contain both the original activity and the flight.
+            jan20 = next((d for d in merged["days"] if d.get("date") == "2027-01-20"), None)
+            assert jan20 is not None, "Jan 20 slot missing"
+            titles = [it["title"] for it in jan20.get("items", [])]
+            assert "Flight to India" in titles
+            assert "Day 5 activity" in titles
         finally:
             db.delete_trip(1, src)
             db.delete_trip(1, dst)
@@ -669,6 +677,55 @@ class TestMergeTrips:
             assert merged.get("start_date") == "2027-01-16", (
                 f"start_date was reset: {merged.get('start_date')}"
             )
+            # Source Jan 20 overlaps with target day 5 (Jan 20): 16 unique slots.
+            assert len(merged.get("days", [])) == 16
+        finally:
+            db.delete_trip(1, src)
+            db.delete_trip(1, dst)
+
+    def test_merge_with_dates_non_overlapping_extends_trip(self, client):
+        """Merging with_dates when source dates fall outside target range adds new day slots."""
+        import database as db
+
+        src = self._create(client, "Post-Trip Flight Feb")
+        dst = self._create(client, "Jan 16-31 Main Trip")
+        try:
+            src_idata = db.get_trip_by_link(1, src).get("itinerary_data") or {}
+            src_idata["start_date"] = "2027-02-05"
+            src_idata["end_date"] = "2027-02-05"
+            src_idata["days"] = [
+                {
+                    "day_number": 1,
+                    "date": "2027-02-05",
+                    "items": [{"title": "Return flight", "category": "flight"}],
+                }
+            ]
+            db.update_trip_itinerary_data(1, src, src_idata)
+
+            dst_idata = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
+            dst_idata["start_date"] = "2027-01-16"
+            dst_idata["end_date"] = "2027-01-31"
+            dst_idata["days"] = [
+                {"day_number": i + 1, "date": f"2027-01-{16 + i:02d}", "items": []}
+                for i in range(16)
+            ]
+            db.update_trip_itinerary_data(1, dst, dst_idata)
+
+            resp = client.post(
+                "/api/trips/merge",
+                json={
+                    "source_link": src,
+                    "target_link": dst,
+                    "action": "copy",
+                    "mode": "with_dates",
+                },
+            )
+            assert resp.status_code == 200
+
+            merged = db.get_trip_by_link(1, dst).get("itinerary_data") or {}
+            assert merged.get("start_date") == "2027-01-16"
+            assert merged.get("end_date") == "2027-02-05"
+            assert len(merged.get("days", [])) == 17
         finally:
             db.delete_trip(1, src)
             db.delete_trip(1, dst)
