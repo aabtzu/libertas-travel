@@ -522,18 +522,32 @@ var _tripChatAbort = null;
 
     if (!sidebar) return;
 
+    var layout = document.getElementById('trip-layout');
+    var toggleBtn = document.getElementById('trip-chat-toggle');
+
     function openSidebar() {
+        if (layout) layout.classList.remove('sidebar-hidden');
         sidebar.classList.add('open');
         if (overlay) overlay.classList.add('visible');
         if (input) input.focus();
     }
 
     function closeSidebar() {
+        if (layout) layout.classList.add('sidebar-hidden');
         sidebar.classList.remove('open');
         if (overlay) overlay.classList.remove('visible');
     }
 
+    function toggleSidebar() {
+        if (layout && layout.classList.contains('sidebar-hidden')) {
+            openSidebar();
+        } else {
+            closeSidebar();
+        }
+    }
+
     if (fab) fab.addEventListener('click', openSidebar);
+    if (toggleBtn) toggleBtn.addEventListener('click', toggleSidebar);
     if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
     if (overlay) overlay.addEventListener('click', closeSidebar);
     document.addEventListener('keydown', function(e) {
@@ -555,8 +569,8 @@ var _tripChatAbort = null;
         });
     });
 
-    // On desktop, sidebar is always visible alongside content (not a drawer).
-    // The FAB only shows on mobile via CSS.
+    // Desktop: sidebar starts open alongside content (flex layout).
+    // Mobile: sidebar is a drawer, starts closed. FAB triggers openSidebar.
     if (window.innerWidth >= 1024) {
         openSidebar();
     }

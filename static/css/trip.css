@@ -341,15 +341,98 @@
 
 /* ===================== Trip view chat sidebar ===================== */
 
-/* On desktop: fixed panel on the right, always visible */
-@media (min-width: 901px) {
-    .editor-sidebar {
-        position: fixed;
-        right: 0;
-        top: 60px;
-        bottom: 0;
-        z-index: 100;
-        box-shadow: -2px 0 12px rgba(0,0,0,0.08);
+/* Layout wrapper: main content + sidebar sit side by side on desktop. */
+.trip-layout {
+    display: flex;
+    height: calc(100vh - 60px);
+}
+
+.trip-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* Tabs bar stays fixed at top of trip-main. */
+.trip-main .tabs {
+    flex-shrink: 0;
+}
+
+/* Tab contents fill the remaining height so the map renders at full size
+   and other tabs scroll within trip-main. */
+.trip-main .tab-content {
+    flex: 1;
+    height: auto;
+    overflow-y: auto;
+}
+
+.trip-main .tab-content.active {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Map tab: leaflet needs an explicit pixel height, so make it fill its parent. */
+.trip-main #map-tab {
+    overflow: hidden;
+}
+
+.trip-main #leaflet-map {
+    flex: 1;
+    min-height: 300px;
+}
+
+/* Sidebar: in the flex flow on desktop so it pushes the content. */
+.trip-layout .editor-sidebar {
+    flex-shrink: 0;
+    width: 380px;
+    overflow: hidden;
+    transition: width 0.3s ease;
+    box-shadow: -2px 0 12px rgba(0,0,0,0.08);
+}
+
+/* Collapsed state: sidebar slides out without leaving a gap. */
+.trip-layout.sidebar-hidden .editor-sidebar {
+    width: 0;
+}
+
+/* Toggle button in the trip header. */
+.trip-chat-toggle {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.2s;
+}
+
+.trip-chat-toggle:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* On mobile: sidebar is a fixed drawer (from create-chat.css);
+   the toggle button is hidden in favour of the FAB. */
+@media (max-width: 900px) {
+    .trip-layout {
+        display: block;
+        height: auto;
+    }
+
+    .trip-layout .editor-sidebar {
+        width: auto;
+        overflow: visible;
+        box-shadow: none;
+        transition: none;
+    }
+
+    .trip-chat-toggle {
+        display: none;
     }
 }
 
