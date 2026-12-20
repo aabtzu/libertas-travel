@@ -811,4 +811,8 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
             "reload": _mutated[0],
         }, 200
     except Exception:
-        return {"success": True, "response": "Something went wrong. Please try again.", "reload": False}, 200
+        return {
+            "success": True,
+            "response": "Something went wrong. Please try again.",
+            "reload": False,
+        }, 200
