@@ -397,9 +397,10 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
     usage = db.get_daily_usage(user_id)
     if usage["total_tokens"] >= daily_limit:
         return {
-            "error": "Daily usage limit reached. Try again tomorrow.",
-            "limit_exceeded": True,
-        }, 429
+            "success": True,
+            "response": "You've reached your daily usage limit. Try again tomorrow.",
+            "reload": False,
+        }, 200
 
     title = trip.get("title", "")
     days = itinerary_data.get("days", [])
@@ -537,6 +538,27 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
                     "type": "object",
                     "properties": {"title": {"type": "string"}},
                     "required": ["title"],
+                },
+            },
+            {
+                "name": "set_day_date",
+                "description": (
+                    "Change the date on an existing day without moving its items. "
+                    "Use to correct a wrong date on a specific day (e.g. Day 9 shows Feb 21 but should be Feb 20)."
+                ),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "day_index": {
+                            "type": "integer",
+                            "description": "0-based index of the day to update.",
+                        },
+                        "date": {
+                            "type": "string",
+                            "description": "New date in YYYY-MM-DD format.",
+                        },
+                    },
+                    "required": ["day_index", "date"],
                 },
             },
             {
@@ -699,6 +721,21 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
             _mutated[0] = True
             return json.dumps({"ok": True, "title": inputs["title"]})
 
+        if name == "set_day_date":
+            di = inputs.get("day_index")
+            new_date = inputs.get("date", "")
+            if di is None or not new_date:
+                return json.dumps({"error": "day_index and date are required"})
+            if di < 0 or di >= len(cur_days):
+                return json.dumps({"error": f"day_index {di} out of range"})
+            cur_days[di]["date"] = new_date
+            # Keep end_date consistent.
+            cur_end = d.get("end_date", "")
+            if not cur_end or new_date > cur_end:
+                d["end_date"] = new_date
+            _mutated[0] = True
+            return json.dumps({"ok": True, "day_index": di, "date": new_date})
+
         if name == "insert_day":
             after_idx = inputs.get("after_day_index", len(cur_days) - 1)
             new_date = inputs.get("date", "")
@@ -731,19 +768,19 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
 
     try:
         if tools:
-            response = bot.run_tool_loop(
+            # run_tool_loop returns (text: str, full_response).
+            reply, full_response = bot.run_tool_loop(
                 system_prompt=system_prompt,
                 messages=msgs,
                 tools=tools,
                 tool_handler=tool_handler,
                 max_iters=6,
             )
-            reply = "".join(b.text for b in response.content if hasattr(b, "text"))
             try:
                 db.log_token_usage(
                     user_id,
-                    getattr(response.usage, "input_tokens", 0),
-                    getattr(response.usage, "output_tokens", 0),
+                    getattr(full_response.usage, "input_tokens", 0),
+                    getattr(full_response.usage, "output_tokens", 0),
                 )
             except Exception:
                 pass
@@ -773,5 +810,5 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
             "response": reply,
             "reload": _mutated[0],
         }, 200
-    except Exception as e:
-        return {"error": f"Chat error: {e}"}, 500
+    except Exception:
+        return {"success": True, "response": "Something went wrong. Please try again.", "reload": False}, 200
