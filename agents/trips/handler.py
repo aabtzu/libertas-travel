@@ -536,11 +536,28 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
                 },
             },
             {
-                "name": "add_day",
-                "description": "Extend the trip by adding a new empty day at the end.",
+                "name": "insert_day",
+                "description": (
+                    "Insert a new empty day at a specific position in the trip. "
+                    "Use this to add a missing day between existing days (e.g. inserting Feb 20 "
+                    "between Feb 19 and Feb 21). Pass after_day_index=-1 to prepend before all days, "
+                    "or after_day_index=N to insert after day N (0-based). "
+                    "All days after the insertion point are renumbered. "
+                    "To append at the end, pass after_day_index equal to len(days)-1."
+                ),
                 "input_schema": {
                     "type": "object",
-                    "properties": {},
+                    "properties": {
+                        "after_day_index": {
+                            "type": "integer",
+                            "description": "Insert after this day index (0-based). -1 means prepend.",
+                        },
+                        "date": {
+                            "type": "string",
+                            "description": "Date for the new day in YYYY-MM-DD format (required).",
+                        },
+                    },
+                    "required": ["after_day_index", "date"],
                 },
             },
         ]
@@ -678,21 +695,24 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
             _mutated[0] = True
             return json.dumps({"ok": True, "title": inputs["title"]})
 
-        if name == "add_day":
-            last_date = None
-            if cur_days:
-                last_date = cur_days[-1].get("date")
-            new_day: dict = {"day_number": len(cur_days) + 1, "items": []}
-            if last_date:
-                try:
-                    ld = _date.fromisoformat(last_date)
-                    new_day["date"] = (ld + timedelta(days=1)).isoformat()
-                except ValueError:
-                    pass
-            cur_days.append(new_day)
+        if name == "insert_day":
+            after_idx = inputs.get("after_day_index", len(cur_days) - 1)
+            new_date = inputs.get("date", "")
+            if not new_date:
+                return json.dumps({"error": "date is required"})
+            insert_pos = after_idx + 1  # 0-based position to insert
+            new_day: dict = {"day_number": insert_pos + 1, "date": new_date, "items": []}
+            cur_days.insert(insert_pos, new_day)
+            # Renumber all days after the insertion point.
+            for i in range(insert_pos + 1, len(cur_days)):
+                cur_days[i]["day_number"] = i + 1
             d["days"] = cur_days
+            # Update end_date if the new day is later than the current end.
+            cur_end = d.get("end_date", "")
+            if not cur_end or new_date > cur_end:
+                d["end_date"] = new_date
             _mutated[0] = True
-            return json.dumps({"ok": True, "day_number": new_day["day_number"]})
+            return json.dumps({"ok": True, "day_number": new_day["day_number"], "date": new_date})
 
         return json.dumps({"error": f"Unknown tool: {name}"})
 
