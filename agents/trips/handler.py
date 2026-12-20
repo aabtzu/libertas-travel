@@ -375,6 +375,10 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
     """
     from agents.common.llm import HAIKU, make_llm
 
+    # DB stores links with .html suffix; URL path params arrive without it.
+    if not link.endswith(".html"):
+        link = link + ".html"
+
     trip = db.get_trip_by_link(user_id, link)
     can_edit = trip is not None
     if not trip:
