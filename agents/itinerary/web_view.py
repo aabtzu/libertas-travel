@@ -117,6 +117,7 @@ class ItineraryWebView:
             ),
             "is_owner_json": "true" if is_owner else "false",
             "is_authenticated_json": "true" if is_authenticated else "false",
+            "chat_subtitle": "Edit or ask about this trip" if is_owner else "Ask about this trip",
         }
 
     def render_html(
