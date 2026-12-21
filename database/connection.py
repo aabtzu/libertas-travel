@@ -352,17 +352,26 @@ def init_db():
 
         # Trip assets table
         from database.assets import (
+            DDL_PG_ALTER_ASSETS,
             DDL_PG_CREATE_ASSETS,
             DDL_PG_INDEX_ASSETS_TRIP,
+            DDL_SQLITE_ALTER_ASSETS,
             DDL_SQLITE_CREATE_ASSETS,
             DDL_SQLITE_INDEX_ASSETS_TRIP,
         )
 
         if USE_POSTGRES:
             cursor.execute(DDL_PG_CREATE_ASSETS)
+            for ddl in DDL_PG_ALTER_ASSETS:
+                cursor.execute(ddl)
             cursor.execute(DDL_PG_INDEX_ASSETS_TRIP)
         else:
             cursor.execute(DDL_SQLITE_CREATE_ASSETS)
+            for ddl in DDL_SQLITE_ALTER_ASSETS:
+                try:
+                    cursor.execute(ddl)
+                except Exception:
+                    pass  # Column already exists
             cursor.execute(DDL_SQLITE_INDEX_ASSETS_TRIP)
 
         print(f"[DB] Initialized {'PostgreSQL' if USE_POSTGRES else 'SQLite'} database")

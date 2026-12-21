@@ -27,6 +27,7 @@ _TEST_TRIP_TITLES = (
     "Compute Test",
     "Lima Notes",
     "Paris Notes",
+    "Doc Test Trip",
 )
 
 

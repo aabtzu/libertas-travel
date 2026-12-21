@@ -20,6 +20,7 @@ def create_app() -> Flask:
     from agents.admin.routes import admin_bp
     from agents.auth.routes import auth_bp
     from agents.create.routes import create_bp
+    from agents.docs.routes import docs_bp
     from agents.email.routes import email_bp
     from agents.explore.routes import explore_bp
     from agents.import_url.routes import import_url_bp
@@ -35,6 +36,7 @@ def create_app() -> Flask:
         admin_bp,
         email_bp,
         import_url_bp,
+        docs_bp,
     ):
         app.register_blueprint(bp)
 

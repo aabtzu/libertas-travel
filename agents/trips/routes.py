@@ -345,6 +345,8 @@ def delete_trip():
     if not deleted:
         return json_err("Trip not found")
 
+    assets_handler.remove_trip_asset_files(link)
+
     html_file = OUTPUT_DIR / link
     if html_file.exists():
         os.unlink(html_file)
@@ -793,41 +795,6 @@ def remove_forwarding_email(email: str):
     if not removed:
         return json_err("Address not found", status=404)
     return json_ok({"removed": email})
-
-
-@trips_bp.get("/api/trips/<link>/assets")
-@require_auth
-def list_trip_assets(link: str):
-    result, status = assets_handler.list_assets_handler(g.user_id, link)
-    if status == 200:
-        return json_ok(result)
-    return json_err(result.get("error", "Error"), status=status)
-
-
-@trips_bp.delete("/api/trips/<link>/assets/<int:asset_id>")
-@require_auth
-def delete_trip_asset(link: str, asset_id: int):
-    result, status = assets_handler.delete_asset_handler(g.user_id, link, asset_id)
-    if status == 200:
-        return json_ok(result)
-    return json_err(result.get("error", "Error"), status=status)
-
-
-@trips_bp.get("/api/trips/<link>/assets/<int:asset_id>/file")
-@require_auth
-def serve_trip_asset(link: str, asset_id: int):
-    """Serve the raw file for an asset. Auth-gated so only editors can fetch."""
-    from flask import send_file
-
-    if not db.can_user_edit_trip(link, g.user_id):
-        return json_err("Not authorized", status=403)
-    file_path, asset = assets_handler.get_asset_file_path(link, asset_id)
-    if asset is None:
-        return json_err("Asset not found", status=404)
-    if file_path is None:
-        return json_err("File not found on disk", status=404)
-    mime = asset.get("mime_type") or "application/octet-stream"
-    return send_file(file_path, mimetype=mime)
 
 
 @trips_bp.post("/api/trips/<link>/view-chat")

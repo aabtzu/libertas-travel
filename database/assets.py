@@ -17,7 +17,10 @@ DDL_PG_CREATE_ASSETS = """
         mime_type VARCHAR(200),
         file_size INTEGER,
         extracted_text TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        kind VARCHAR(20) DEFAULT 'file',
+        url TEXT,
+        item_ref VARCHAR(100)
     )
 """
 
@@ -30,7 +33,10 @@ DDL_SQLITE_CREATE_ASSETS = """
         mime_type TEXT,
         file_size INTEGER,
         extracted_text TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        kind TEXT DEFAULT 'file',
+        url TEXT,
+        item_ref TEXT
     )
 """
 
@@ -41,30 +47,49 @@ DDL_SQLITE_INDEX_ASSETS_TRIP = (
     "CREATE INDEX IF NOT EXISTS idx_trip_assets_trip_id ON trip_assets(trip_id)"
 )
 
+# Columns added after the table first shipped. kind is 'file' or 'link'; item_ref is
+# reserved for attaching a document to a single itinerary item later.
+DDL_PG_ALTER_ASSETS = (
+    "ALTER TABLE trip_assets ADD COLUMN IF NOT EXISTS kind VARCHAR(20) DEFAULT 'file'",
+    "ALTER TABLE trip_assets ADD COLUMN IF NOT EXISTS url TEXT",
+    "ALTER TABLE trip_assets ADD COLUMN IF NOT EXISTS item_ref VARCHAR(100)",
+)
+DDL_SQLITE_ALTER_ASSETS = (
+    "ALTER TABLE trip_assets ADD COLUMN kind TEXT DEFAULT 'file'",
+    "ALTER TABLE trip_assets ADD COLUMN url TEXT",
+    "ALTER TABLE trip_assets ADD COLUMN item_ref TEXT",
+)
+
 # --- SQL constants ---
 
 _SQL_PG_GET_TRIP_ID_BY_LINK = "SELECT id FROM trips WHERE link = %s"
 _SQL_SQLITE_GET_TRIP_ID_BY_LINK = "SELECT id FROM trips WHERE link = ?"
 
 _SQL_PG_INSERT_ASSET = """
-    INSERT INTO trip_assets (trip_id, original_name, stored_filename, mime_type, file_size, extracted_text)
-    VALUES (%s, %s, %s, %s, %s, %s)
+    INSERT INTO trip_assets
+        (trip_id, original_name, stored_filename, mime_type, file_size, extracted_text,
+         kind, url, item_ref)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
     RETURNING id
 """
 _SQL_SQLITE_INSERT_ASSET = """
-    INSERT INTO trip_assets (trip_id, original_name, stored_filename, mime_type, file_size, extracted_text)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO trip_assets
+        (trip_id, original_name, stored_filename, mime_type, file_size, extracted_text,
+         kind, url, item_ref)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _SQL_PG_GET_ASSETS_FOR_TRIP = """
-    SELECT a.id, a.original_name, a.stored_filename, a.mime_type, a.file_size, a.created_at
+    SELECT a.id, a.original_name, a.stored_filename, a.mime_type, a.file_size, a.created_at,
+           a.kind, a.url, a.item_ref
     FROM trip_assets a
     JOIN trips t ON a.trip_id = t.id
     WHERE t.link = %s
     ORDER BY a.created_at
 """
 _SQL_SQLITE_GET_ASSETS_FOR_TRIP = """
-    SELECT a.id, a.original_name, a.stored_filename, a.mime_type, a.file_size, a.created_at
+    SELECT a.id, a.original_name, a.stored_filename, a.mime_type, a.file_size, a.created_at,
+           a.kind, a.url, a.item_ref
     FROM trip_assets a
     JOIN trips t ON a.trip_id = t.id
     WHERE t.link = ?
@@ -87,16 +112,31 @@ _SQL_SQLITE_GET_ASSETS_WITH_TEXT = """
 """
 
 _SQL_PG_GET_ASSET_BY_ID = """
-    SELECT a.id, a.trip_id, a.original_name, a.stored_filename, a.mime_type, a.file_size, t.link
+    SELECT a.id, a.trip_id, a.original_name, a.stored_filename, a.mime_type, a.file_size, t.link,
+           a.kind, a.url
     FROM trip_assets a
     JOIN trips t ON a.trip_id = t.id
     WHERE a.id = %s
 """
 _SQL_SQLITE_GET_ASSET_BY_ID = """
-    SELECT a.id, a.trip_id, a.original_name, a.stored_filename, a.mime_type, a.file_size, t.link
+    SELECT a.id, a.trip_id, a.original_name, a.stored_filename, a.mime_type, a.file_size, t.link,
+           a.kind, a.url
     FROM trip_assets a
     JOIN trips t ON a.trip_id = t.id
     WHERE a.id = ?
+"""
+
+_SQL_PG_TRIP_TOTAL_SIZE = """
+    SELECT COALESCE(SUM(a.file_size), 0)
+    FROM trip_assets a
+    JOIN trips t ON a.trip_id = t.id
+    WHERE t.link = %s
+"""
+_SQL_SQLITE_TRIP_TOTAL_SIZE = """
+    SELECT COALESCE(SUM(a.file_size), 0)
+    FROM trip_assets a
+    JOIN trips t ON a.trip_id = t.id
+    WHERE t.link = ?
 """
 
 _SQL_PG_DELETE_ASSET = "DELETE FROM trip_assets WHERE id = %s AND trip_id = %s"
@@ -109,6 +149,9 @@ _ASSET_LIST_COLUMNS = [
     "mime_type",
     "file_size",
     "created_at",
+    "kind",
+    "url",
+    "item_ref",
 ]
 _ASSET_FULL_COLUMNS = [
     "id",
@@ -118,6 +161,8 @@ _ASSET_FULL_COLUMNS = [
     "mime_type",
     "file_size",
     "link",
+    "kind",
+    "url",
 ]
 
 
@@ -137,8 +182,11 @@ def save_asset(
     mime_type: str,
     file_size: int,
     extracted_text: str | None = None,
+    kind: str = "file",
+    url: str | None = None,
+    item_ref: str | None = None,
 ) -> int | None:
-    """Record an uploaded asset. Returns the new asset id, or None on failure."""
+    """Record a file or link asset. Returns the new asset id, or None on failure."""
     with get_db() as conn:
         cursor = conn.cursor()
         trip_id = _trip_id_for_link(cursor, trip_link)
@@ -147,14 +195,34 @@ def save_asset(
         if USE_POSTGRES:
             cursor.execute(
                 _SQL_PG_INSERT_ASSET,
-                (trip_id, original_name, stored_filename, mime_type, file_size, extracted_text),
+                (
+                    trip_id,
+                    original_name,
+                    stored_filename,
+                    mime_type,
+                    file_size,
+                    extracted_text,
+                    kind,
+                    url,
+                    item_ref,
+                ),
             )
             row = cursor.fetchone()
             return row[0] if row else None
         else:
             cursor.execute(
                 _SQL_SQLITE_INSERT_ASSET,
-                (trip_id, original_name, stored_filename, mime_type, file_size, extracted_text),
+                (
+                    trip_id,
+                    original_name,
+                    stored_filename,
+                    mime_type,
+                    file_size,
+                    extracted_text,
+                    kind,
+                    url,
+                    item_ref,
+                ),
             )
             return cursor.lastrowid
 
@@ -210,3 +278,15 @@ def delete_asset(asset_id: int, trip_link: str) -> bool:
         else:
             cursor.execute(_SQL_SQLITE_DELETE_ASSET, (asset_id, trip_id))
         return cursor.rowcount > 0
+
+
+def get_trip_assets_total_size(trip_link: str) -> int:
+    """Sum of stored file sizes for a trip, in bytes (links count as zero)."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        if USE_POSTGRES:
+            cursor.execute(_SQL_PG_TRIP_TOTAL_SIZE, (trip_link,))
+        else:
+            cursor.execute(_SQL_SQLITE_TRIP_TOTAL_SIZE, (trip_link,))
+        row = cursor.fetchone()
+        return int(row[0] or 0) if row else 0

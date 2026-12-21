@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/static/css/main-mobile-modal.css?v=2">
     <link rel="stylesheet" href="/static/css/trip.css?v=15">
     <link rel="stylesheet" href="/static/css/trip-calendar.css?v=3">
+    <link rel="stylesheet" href="/static/css/trip-docs.css?v=1">
     <link rel="stylesheet" href="/static/css/trip-responsive.css?v=2">
     <link rel="stylesheet" href="/static/css/create-chat.css?v=12">
 </head>
@@ -67,6 +68,9 @@
                 <div class="tab" onclick="switchTab('calendar')">
                     <i class="fas fa-calendar-alt"></i> Calendar
                 </div>
+                <div class="tab" onclick="switchTab('docs')">
+                    <i class="fas fa-folder-open"></i> Documents <span id="docs-count"></span>
+                </div>
             </div>
 
             <div id="list-tab" class="tab-content active">
@@ -84,6 +88,29 @@
             <div id="calendar-tab" class="tab-content">
                 <div class="calendar-container">
                     {{ calendar_html | safe }}
+                </div>
+            </div>
+
+            <div id="docs-tab" class="tab-content">
+                <div class="docs-container" id="docs-container">
+                    <div class="docs-header">
+                        <h2>Documents</h2>
+                        <span class="docs-usage" id="docs-usage"></span>
+                    </div>
+                    <div class="docs-add" id="docs-add" hidden>
+                        <form class="docs-link-form" id="docs-link-form" novalidate>
+                            <input type="url" id="docs-link-url" class="docs-input" placeholder="Paste a link (https://...)" aria-label="Link address">
+                            <input type="text" id="docs-link-title" class="docs-input" placeholder="Title (optional)" aria-label="Link title" maxlength="200">
+                            <button type="submit" class="docs-btn"><i class="fas fa-link"></i> Add link</button>
+                        </form>
+                        <div class="docs-upload">
+                            <button type="button" class="docs-btn" id="docs-upload-btn"><i class="fas fa-upload"></i> Upload file</button>
+                            <input type="file" id="docs-file-input" hidden>
+                        </div>
+                    </div>
+                    <p class="docs-message" id="docs-message" role="status"></p>
+                    <div class="docs-list" id="docs-list"></div>
+                    <p class="docs-empty" id="docs-empty" hidden>No documents yet.</p>
                 </div>
             </div>
 
@@ -159,5 +186,6 @@
     <script src="/static/js/calendar.js?v=3"></script>
     <script src="/static/js/item-detail.js?v=1"></script>
     <script src="/static/js/trip.js?v=17"></script>
+    <script src="/static/js/trip-docs.js?v=1"></script>
 </body>
 </html>
