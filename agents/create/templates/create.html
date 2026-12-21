@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/static/css/categories.css?v=1">
     <link rel="stylesheet" href="/static/css/create-form.css?v=2">
     <link rel="stylesheet" href="/static/css/create-editor.css?v=3">
+    <link rel="stylesheet" href="/static/css/create-assets.css?v=1">
     <link rel="stylesheet" href="/static/css/create-content.css?v=12">
     <link rel="stylesheet" href="/static/css/create-chat.css?v=6">
     <link rel="stylesheet" href="/static/css/create-panels.css?v=1">
@@ -229,6 +230,16 @@
                             <span class="assets-panel-title"><i class="fas fa-paperclip"></i> Source files</span>
                             <span class="assets-count" id="assets-count"></span>
                         </div>
+                        <div class="assets-add" id="assets-add" hidden>
+                            <form class="assets-link-form" id="assets-link-form" novalidate>
+                                <input type="url" id="assets-link-url" class="assets-input" placeholder="Paste a link (https://...)" aria-label="Link address">
+                                <input type="text" id="assets-link-title" class="assets-input" placeholder="Title (optional)" aria-label="Link title" maxlength="200">
+                                <button type="submit" class="assets-add-btn"><i class="fas fa-link"></i> Add link</button>
+                            </form>
+                            <button type="button" class="assets-add-btn" id="assets-upload-btn"><i class="fas fa-upload"></i> Upload file</button>
+                            <input type="file" id="assets-file-input" hidden>
+                        </div>
+                        <p class="assets-message" id="assets-message" role="status"></p>
                         <div id="assets-list" class="assets-list"></div>
                     </div>
 
@@ -440,7 +451,7 @@
     <script src="/static/js/create-map.js?v=9"></script>
     <script src="/static/js/create-collab.js?v=2"></script>
     <script src="/static/js/create-heartbeat.js?v=4"></script>
-    <script src="/static/js/create-assets.js?v=2"></script>
+    <script src="/static/js/create-assets.js?v=3"></script>
     <script src="/static/js/create-copy.js?v=1"></script>
 
     <!-- Write-up directive modal -->
