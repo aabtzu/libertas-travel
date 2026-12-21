@@ -32,6 +32,7 @@ agents/                    One package per feature. routes.py is thin, handler.p
   auth/                    Blueprint shim over fiat_lux_agents.auth + credentials.py helpers
   common/                  Shared code: llm.py, categories.py, flask_utils.py, templates.py, venue_capture.py
   create/                  Trip editor backend: chat, file upload, URL import, save/publish
+  docs/                    Trip documents routes (links + files per trip); logic in create/assets_handler.py
   email/                   SendGrid Inbound Parse webhook: forwarded booking emails to trip items
   explore/                 Venue search and explore chat (owns its own static/ and templates/)
   itinerary/               Parser, models, mapper, geocoder, geocoding worker, web views, CLI
@@ -147,6 +148,11 @@ GET  /api/user/profile                        POST /api/retry-geocoding
                                               POST /api/user/extract-style
                                               POST /api/user/save-profile
 ```
+
+Documents (`agents/docs/routes.py`): `GET/POST /api/trips/<link>/assets` (POST takes a JSON link or a
+multipart `file`), `DELETE /api/trips/<link>/assets/<id>`, `GET /api/trips/<link>/assets/<id>/file`.
+Anyone who can view the trip can list and download; only owners and editors can add or delete.
+Caps are env-tunable: `TRIP_DOC_MAX_FILE_BYTES` (10 MB), `TRIP_DOC_MAX_TRIP_BYTES` (50 MB).
 
 Create: `POST /api/create/chat`, `/api/create/upload-plan`, `/api/upload`, `/api/import-url`
 Explore: `GET /api/explore/venues`, `POST /api/explore/chat`, `POST /api/explore/save-venue`

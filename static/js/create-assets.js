@@ -12,7 +12,8 @@
         return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
 
-    function _iconForMime(mime) {
+    function _iconForMime(mime, kind) {
+        if (kind === 'link') return 'fa-link';
         if (!mime) return 'fa-file';
         if (mime.startsWith('image/')) return 'fa-image';
         if (mime === 'application/pdf') return 'fa-file-pdf';
@@ -51,16 +52,21 @@
             card.appendChild(img);
         } else {
             var icon = document.createElement('i');
-            icon.className = 'fas ' + _iconForMime(asset.mime_type) + ' asset-icon';
+            icon.className = 'fas ' + _iconForMime(asset.mime_type, asset.kind) + ' asset-icon';
             card.appendChild(icon);
         }
 
         var info = document.createElement('div');
         info.className = 'asset-info';
 
-        var name = document.createElement('span');
+        var name = document.createElement(asset.kind === 'link' ? 'a' : 'span');
         name.className = 'asset-name';
         name.textContent = asset.original_name;
+        if (asset.kind === 'link') {
+            name.href = asset.url;
+            name.target = '_blank';
+            name.rel = 'noopener noreferrer';
+        }
         info.appendChild(name);
 
         if (asset.file_size) {
