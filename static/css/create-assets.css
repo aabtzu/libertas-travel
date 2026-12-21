@@ -1,0 +1,68 @@
+/* Editor: add links and files to a trip's documents panel */
+
+.assets-add {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.assets-add[hidden] {
+    display: none;
+}
+
+.assets-link-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.assets-input {
+    padding: 7px 10px;
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    min-width: 0;
+}
+
+.assets-input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.assets-add-btn {
+    background: #667eea;
+    color: #fff;
+    border: none;
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.2s;
+}
+
+.assets-add-btn:hover {
+    background: #5a6fd6;
+}
+
+.assets-message {
+    margin: 0;
+    padding: 0 12px;
+    min-height: 0;
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.assets-message:not(:empty) {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.assets-message-error {
+    color: #c0392b;
+}
