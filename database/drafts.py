@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from database.connection import USE_POSTGRES, get_db
+from database.itinerary_order import sort_days_by_time
 from database.trips import get_trip_by_link
 
 # --- SQL constants ---
@@ -201,6 +202,8 @@ def update_trip_itinerary_data(
     saved_by is the actual actor's user_id (may differ from user_id when a
     collaborator saves; used to stamp last_saved_by for the heartbeat feature).
     """
+    sort_days_by_time(itinerary_data)
+
     # Keep start_date/end_date in sync with the days array
     day_dates = [d["date"] for d in itinerary_data.get("days", []) if d.get("date")]
     if day_dates:

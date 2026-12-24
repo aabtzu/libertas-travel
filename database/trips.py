@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from database.connection import USE_POSTGRES, get_db
+from database.itinerary_order import sort_days_by_time
 
 # --- SQL constants ---
 
@@ -161,6 +162,7 @@ def add_trip(
     with get_db() as conn:
         cursor = conn.cursor()
         try:
+            sort_days_by_time(itinerary_data)
             itinerary_json = json.dumps(itinerary_data) if itinerary_data else None
 
             trip_type = trip_data.get("trip_type", "itinerary")
@@ -215,6 +217,7 @@ def get_trip_by_link(user_id: int, link: str) -> dict[str, Any] | None:
                 trip = dict(zip(_TRIP_BY_LINK_COLUMNS, row, strict=False))
                 if trip["itinerary_data"]:
                     # Already parsed by psycopg2 for JSONB
+                    sort_days_by_time(trip["itinerary_data"])
                     trip["start_date"] = trip["itinerary_data"].get("start_date")
                     trip["end_date"] = trip["itinerary_data"].get("end_date")
                 else:
@@ -228,6 +231,7 @@ def get_trip_by_link(user_id: int, link: str) -> dict[str, Any] | None:
                 trip = dict(row)
                 if trip["itinerary_data"]:
                     trip["itinerary_data"] = json.loads(trip["itinerary_data"])
+                    sort_days_by_time(trip["itinerary_data"])
                     trip["start_date"] = trip["itinerary_data"].get("start_date")
                     trip["end_date"] = trip["itinerary_data"].get("end_date")
                 else:

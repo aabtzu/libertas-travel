@@ -301,10 +301,17 @@ function sortDayItemsByTime(dayIndex) {
     if (!currentTrip.days[dayIndex] || !currentTrip.days[dayIndex].items) return;
     const items = currentTrip.days[dayIndex].items;
     if (items.length > 1) {
+        // Minutes since midnight. A string compare would put "9:00" after "10:00".
+        const minutes = (item) => {
+            const m = /^\s*(\d{1,2}):(\d{2})/.exec(item.time || '');
+            return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+        };
         items.sort((a, b) => {
-            if (a.time && !b.time) return -1;
-            if (!a.time && b.time) return 1;
-            if (a.time && b.time) return a.time.localeCompare(b.time);
+            const ma = minutes(a);
+            const mb = minutes(b);
+            if (ma !== null && mb === null) return -1;
+            if (ma === null && mb !== null) return 1;
+            if (ma !== null && mb !== null) return ma - mb;
             return 0;
         });
     }
