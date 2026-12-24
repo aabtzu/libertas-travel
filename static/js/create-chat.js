@@ -64,6 +64,7 @@ async function handleChatMessage(message, abortController) {
                 message: message,
                 history: currentTrip.chatHistory.slice(-10),
                 trip_context: {
+                    link: currentTrip.link || (typeof tripLink !== 'undefined' ? tripLink : ''),
                     destination: currentTrip.title,
                     trip_type: currentTrip.trip_type || 'itinerary',
                     dates: currentTrip.start_date && currentTrip.end_date

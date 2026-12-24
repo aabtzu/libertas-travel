@@ -39,7 +39,7 @@ ALLOWLIST_FILES = {
 REGEX_ALLOWLIST_LINES = {
     # path -> set of line numbers (1-indexed)
     "agents/create/chat_prompt.py": {425, 429, 433, 437},
-    "static/js/create-chat.js": {462},
+    "static/js/create-chat.js": {463},
     "agents/trips/writeup.py": {88},
 }
 

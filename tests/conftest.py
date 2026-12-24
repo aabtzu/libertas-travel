@@ -28,6 +28,9 @@ _TEST_TRIP_TITLES = (
     "Lima Notes",
     "Paris Notes",
     "Doc Test Trip",
+    "Xfer Source Trip",
+    "Xfer Target Trip",
+    "Xfer Spare Trip",
 )
 
 

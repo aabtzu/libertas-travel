@@ -15,6 +15,7 @@ from agents.create.chat_prompt import (
     _parse_suggested_items,
 )
 from agents.create.web_utils import fetch_webpage_for_chat
+from agents.trips import transfer_handler
 
 
 def _load_curated_venues() -> list[dict]:
@@ -87,6 +88,9 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
         except Exception as _ace:
             print(f"[chat] Warning: could not load assets context: {_ace}")
 
+    if trip_link:
+        system_prompt += transfer_handler.trips_prompt_section(user_id, trip_link)
+
     messages = []
     for msg in history[-10:]:
         content = msg.get("content", "").strip()
@@ -95,6 +99,7 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
     messages.append({"role": "user", "content": message})
 
     tools = [
+        transfer_handler.EDITOR_CHAT_TOOL,
         {
             "name": "edit_itinerary_item",
             "description": "Edit an existing item already in the user's itinerary or ideas pile. Use this when the user wants to change the notes, title, category, time, location, or day of an existing item, or move it between days/ideas pile. Identify the item by its current title.",
@@ -338,6 +343,12 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
                                 print(
                                     f"[CREATE CHAT] Tool add_items: title='{item.get('title')}', category='{item.get('category')}', location='{item.get('location')}'"
                                 )
+                    elif block.name == transfer_handler.EDITOR_CHAT_TOOL["name"]:
+                        response_text, delete_entry = transfer_handler.run_editor_chat_tool(
+                            block.input, trip_context, user_id, trip_context.get("link", "")
+                        )
+                        if delete_entry:
+                            delete_items.append(delete_entry)
                     elif block.name == "generate_writeup":
                         directive = block.input.get("directive", "")
                         link_val = trip_context.get("link", "")

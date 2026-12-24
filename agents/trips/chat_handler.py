@@ -18,6 +18,7 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
     and the response includes reload=True so the client refreshes.
     """
     from agents.common.llm import HAIKU, make_llm
+    from agents.trips import transfer_handler
 
     # DB stores links with .html suffix; URL path params arrive without it.
     if not link.endswith(".html"):
@@ -84,11 +85,19 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
         f"Be concise. When an edit is complete, confirm briefly what you did.\n\n"
         f"{trip_summary}"
     )
+    if can_edit:
+        system_prompt += transfer_handler.trips_prompt_section(user_id, link)
 
     tools = _build_tools(can_edit)
     _mutated = [False]
 
     def tool_handler(name: str, inputs: dict) -> str:
+        if name == transfer_handler.VIEW_CHAT_TOOL["name"]:
+            out, changed = transfer_handler.run_view_chat_tool(
+                inputs, itinerary_data, user_id, link
+            )
+            _mutated[0] = _mutated[0] or changed
+            return out
         return _handle_tool(name, inputs, itinerary_data, _mutated)
 
     msgs = []
@@ -151,7 +160,10 @@ def view_chat_handler(user_id: int, link: str, message: str, history: list) -> t
 def _build_tools(can_edit: bool) -> list:
     if not can_edit:
         return []
+    from agents.trips.transfer_handler import VIEW_CHAT_TOOL
+
     return [
+        VIEW_CHAT_TOOL,
         {
             "name": "update_trip_dates",
             "description": (
