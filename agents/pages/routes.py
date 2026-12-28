@@ -29,7 +29,7 @@ def manifest():
         "name": "Libertas",
         "short_name": "Libertas",
         "description": "Trip planner",
-        "start_url": "/trips.html",
+        "start_url": "/",
         "display": "standalone",
         "background_color": "#1a1a2e",
         "theme_color": "#667eea",
@@ -143,7 +143,11 @@ def _trip_not_available_response(link: str, reason: str) -> Response:
 @pages_bp.get("/index.html")
 def home():
     if g.user_id and not g.auth_disabled:
-        return redirect("/trips.html")
+        from agents.trips.in_progress import find_in_progress_trip_link
+
+        # Open the trip the user is on; the Trips nav link still goes to the list.
+        current = find_in_progress_trip_link(g.user_id)
+        return redirect(f"/{current}" if current else "/trips.html")
     return render_template("home.html", nav=get_nav_html("home"), footer=get_footer_html())
 
 
