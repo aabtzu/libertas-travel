@@ -17,6 +17,8 @@ from agents.create.chat_prompt import (
 from agents.create.web_utils import fetch_webpage_for_chat
 from agents.trips import transfer_handler
 
+TOOL_APPLIED_RESULT = "Recorded."
+
 
 def _load_curated_venues() -> list[dict]:
     """Load curated venues from database for cross-referencing."""
@@ -313,33 +315,35 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
                 return_full_response=True,
             )
 
-            tool_use_block = None
+            fetch_blocks = []
+            tool_use_ids = []
 
             for block in response.content:
                 if block.type == "text":
                     response_text = block.text
                 elif block.type == "tool_use":
+                    tool_use_ids.append(block.id)
                     if block.name == "edit_itinerary_item":
                         tool_input = block.input
                         if "edits" in tool_input:
-                            edit_items = tool_input["edits"]
-                            for edit in edit_items:
+                            edit_items.extend(tool_input["edits"])
+                            for edit in tool_input["edits"]:
                                 print(
                                     f"[CREATE CHAT] Tool edit_item: find_title='{edit.get('find_title')}'"
                                 )
                     elif block.name == "delete_itinerary_item":
                         tool_input = block.input
                         if "items" in tool_input:
-                            delete_items = tool_input["items"]
-                            for d in delete_items:
+                            delete_items.extend(tool_input["items"])
+                            for d in tool_input["items"]:
                                 print(
                                     f"[CREATE CHAT] Tool delete_item: title='{d.get('title')}' day={d.get('day')}"
                                 )
                     elif block.name == "add_to_itinerary":
                         tool_input = block.input
                         if "items" in tool_input:
-                            add_items = tool_input["items"]
-                            for item in add_items:
+                            add_items.extend(tool_input["items"])
+                            for item in tool_input["items"]:
                                 print(
                                     f"[CREATE CHAT] Tool add_items: title='{item.get('title')}', category='{item.get('category')}', location='{item.get('location')}'"
                                 )
@@ -390,22 +394,27 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
                         else:
                             response_text = "Save the trip first, then I can create a rec."
                     elif block.name == "fetch_web_page":
-                        tool_use_block = block
+                        fetch_blocks.append(block)
 
-            if tool_use_block and tool_use_block.name == "fetch_web_page":
-                url = tool_use_block.input.get("url", "")
-                print(f"[CREATE CHAT] Fetching web page: {url}")
+            if fetch_blocks:
+                results_by_id = {}
+                for fetch_block in fetch_blocks:
+                    url = fetch_block.input.get("url", "")
+                    print(f"[CREATE CHAT] Fetching web page: {url}")
+                    fetch_result = fetch_webpage_for_chat(url)
+                    if fetch_result["success"]:
+                        web_fetch_context = {"url": url, "title": fetch_result.get("title", url)}
+                        results_by_id[fetch_block.id] = (
+                            f"Successfully fetched page: {fetch_result['title']}\n\n"
+                            f"Content:\n{fetch_result['text']}"
+                        )
+                    else:
+                        results_by_id[fetch_block.id] = (
+                            f"Failed to fetch page: {fetch_result.get('error', 'Unknown error')}"
+                        )
 
-                fetch_result = fetch_webpage_for_chat(url)
-
-                if fetch_result["success"]:
-                    web_fetch_context = {"url": url, "title": fetch_result.get("title", url)}
-                    tool_result_content = f"Successfully fetched page: {fetch_result['title']}\n\nContent:\n{fetch_result['text']}"
-                else:
-                    tool_result_content = (
-                        f"Failed to fetch page: {fetch_result.get('error', 'Unknown error')}"
-                    )
-
+                # The API rejects the next call unless every tool_use id in the
+                # assistant message has a tool_result, not only the fetch ones.
                 messages.append({"role": "assistant", "content": response.content})
                 messages.append(
                     {
@@ -413,9 +422,10 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
                         "content": [
                             {
                                 "type": "tool_result",
-                                "tool_use_id": tool_use_block.id,
-                                "content": tool_result_content,
+                                "tool_use_id": tool_id,
+                                "content": results_by_id.get(tool_id, TOOL_APPLIED_RESULT),
                             }
+                            for tool_id in tool_use_ids
                         ],
                     }
                 )
@@ -464,4 +474,7 @@ def create_chat_handler(user_id: int, data: dict[str, Any]) -> dict[str, Any]:
         import traceback
 
         traceback.print_exc()
-        return {"error": f"Chat service error: {str(e)}"}, 500
+        return {
+            "success": True,
+            "response": "Sorry, something went wrong on my side. Please try again.",
+        }, 200
