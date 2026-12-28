@@ -91,9 +91,12 @@ class TestFillMissingLinks:
         from agents.trips.link_resolver import fill_missing_links
 
         item = {"title": "Marienplatz"}
-        with patch(
-            "agents.trips.link_resolver.make_llm",
-            return_value=_stub_llm('{"Marienplatz": "Munich, Germany"}'),
+        with (
+            patch(
+                "agents.trips.link_resolver.make_llm",
+                return_value=_stub_llm('{"Marienplatz": "Munich, Germany"}'),
+            ),
+            patch("agents.trips.link_resolver.lookup_items", return_value=[{}]),
         ):
             result = fill_missing_links(
                 {"days": [{"items": [item]}], "ideas": []},

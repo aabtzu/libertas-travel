@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from urllib.parse import quote
 
 from agents.common.llm import SONNET, make_llm
+from agents.trips.web_lookup import MAX_LOOKUPS_PER_RUN, lookup_items
 
 
 def fill_missing_links(itinerary_data: dict[str, Any], trip_title: str = "") -> dict:
@@ -20,21 +22,15 @@ def fill_missing_links(itinerary_data: dict[str, Any], trip_title: str = "") -> 
     or "Hofbräuhaus", the geocoder picks the wrong city silently and the
     map ends up with markers in the wrong country.
 
-    Returns: {"locations_added": N, "maps_added": N, "websites_added": N}.
+    Returns counts: locations_added, websites_added, maps_added,
+    maps_search_links_added, lookup_failed, skipped.
     """
     all_items = list(itinerary_data.get("ideas", []))
     for day in itinerary_data.get("days", []):
         all_items.extend(day.get("items", []))
 
     locations_added = _fill_missing_locations(all_items, trip_title)
-    maps_added = _fill_missing_maps_links(all_items)
-    websites_added = _fill_missing_websites(all_items)
-
-    return {
-        "locations_added": locations_added,
-        "maps_added": maps_added,
-        "websites_added": websites_added,
-    }
+    return {"locations_added": locations_added, **_fill_links_from_web(all_items, trip_title)}
 
 
 def _fill_missing_locations(items: list[dict], trip_title: str) -> int:
@@ -97,60 +93,54 @@ def _fill_missing_locations(items: list[dict], trip_title: str) -> int:
     return added
 
 
-def _fill_missing_maps_links(items: list[dict]) -> int:
-    """Stub a Google Maps search URL for any item missing one."""
-    added = 0
+_MAPS_SEARCH_PREFIX = "https://www.google.com/maps/search/"
+
+
+def _needs_web_lookup(item: dict) -> bool:
+    website = str(item.get("website") or "")
+    maps = str(item.get("google_maps_link") or "")
+    return (
+        not website
+        or "google.com/search" in website
+        or not maps
+        or maps.startswith(_MAPS_SEARCH_PREFIX)
+    )
+
+
+def _fill_links_from_web(items: list[dict], trip_title: str) -> dict:
+    """Search the web for each item's website and Google Maps link.
+
+    Only URLs the search returned are stored. Items with no maps link
+    afterwards get a Google Maps search URL so the link still opens."""
+    candidates = [i for i in items if i.get("title") and _needs_web_lookup(i)]
+    skipped = max(0, len(candidates) - MAX_LOOKUPS_PER_RUN)
+    candidates = candidates[:MAX_LOOKUPS_PER_RUN]
+
+    websites_added = maps_added = lookup_failed = 0
+    for item, found in zip(candidates, lookup_items(candidates, trip_title), strict=True):
+        if found is None:
+            lookup_failed += 1
+            continue
+        website = str(item.get("website") or "")
+        if found.get("website") and (not website or "google.com/search" in website):
+            item["website"] = found["website"]
+            websites_added += 1
+        maps = str(item.get("google_maps_link") or "")
+        if found.get("maps") and (not maps or maps.startswith(_MAPS_SEARCH_PREFIX)):
+            item["google_maps_link"] = found["maps"]
+            maps_added += 1
+
+    search_links_added = 0
     for item in items:
-        if not item.get("google_maps_link"):
-            title = item.get("title", "")
-            loc = item.get("location", "")
-            if title:
-                q = f"{title} {loc}".strip().replace(" ", "%20")
-                item["google_maps_link"] = f"https://www.google.com/maps/search/?api=1&query={q}"
-                added += 1
-    return added
+        if item.get("title") and not item.get("google_maps_link"):
+            query = quote(f"{item['title']} {item.get('location', '')}".strip())
+            item["google_maps_link"] = f"{_MAPS_SEARCH_PREFIX}?api=1&query={query}"
+            search_links_added += 1
 
-
-def _fill_missing_websites(items: list[dict]) -> int:
-    """Ask the LLM for official websites for items missing one. Items
-    whose existing website is a Google search fallback are also re-tried."""
-    need_website = [
-        i for i in items if not i.get("website") or "google.com/search" in str(i.get("website", ""))
-    ]
-    if not need_website:
-        return 0
-
-    names = "\n".join(f"- {i['title']} in {i.get('location', '')}" for i in need_website)
-    try:
-        llm = make_llm(model=SONNET, max_tokens=2048)
-        response = llm.call_api(
-            system_prompt="Return ONLY valid JSON, no markdown fences, no other text.",
-            messages=[
-                {
-                    "role": "user",
-                    "content": (
-                        "Find official website URLs for these venues. "
-                        "Return JSON mapping name to url. Omit if unknown.\n\n"
-                        f"{names}"
-                    ),
-                }
-            ],
-            return_full_response=True,
-        )
-        text = response.content[0].text.strip()
-        text = re.sub(r"^```\w*\n?", "", text)
-        text = re.sub(r"\n?```$", "", text)
-        websites = json.loads(text)
-    except Exception as e:
-        print(f"[LINKS] Website lookup failed: {e}")
-        return 0
-
-    added = 0
-    for item in need_website:
-        url = websites.get(item["title"])
-        if url and isinstance(url, str) and url.startswith("http"):
-            item["website"] = url
-            added += 1
-        elif isinstance(item.get("website"), str) and "google.com/search" in item["website"]:
-            item["website"] = ""  # Clear stale Google search fallback
-    return added
+    return {
+        "websites_added": websites_added,
+        "maps_added": maps_added,
+        "maps_search_links_added": search_links_added,
+        "lookup_failed": lookup_failed,
+        "skipped": skipped,
+    }

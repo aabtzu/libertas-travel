@@ -172,6 +172,10 @@ async function fillMissingLinks() {
             }
             btn.innerHTML = `<i class="fas fa-check"></i> Found ${data.websites_added} websites, ${data.maps_added} maps`;
             setTimeout(() => { btn.innerHTML = '<i class="fas fa-link"></i> Fill Missing Links'; }, 3000);
+            const notes = [];
+            if (data.lookup_failed) notes.push(`${data.lookup_failed} lookups failed, try again.`);
+            if (data.skipped) notes.push(`${data.skipped} items skipped, run again to continue.`);
+            if (notes.length) LibertasModal.alert(notes.join(' '));
         } else {
             btn.innerHTML = '<i class="fas fa-link"></i> Fill Missing Links';
             LibertasModal.alert(data.error || 'Failed to fill links');
@@ -179,6 +183,7 @@ async function fillMissingLinks() {
     } catch (e) {
         console.error('Fill links error:', e);
         btn.innerHTML = '<i class="fas fa-link"></i> Fill Missing Links';
+        LibertasModal.alert('Could not fill links. Please try again.');
     }
     btn.disabled = false;
 }
